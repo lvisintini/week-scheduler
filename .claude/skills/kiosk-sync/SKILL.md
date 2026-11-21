@@ -29,7 +29,7 @@ kiosk/README.md        how to install on the Pi (written by the setup)
 - Otherwise → **Update**. An argument that is a file path is the workspace file for step U4.
 
 ## Setup
-Ask with AskUserQuestion, one topic per question; for each setting show the current value (read from `PRIV/kiosk/files/` when it exists, else the template's) and offer "keep". Free-text answers come through "Other".
+Ask with AskUserQuestion, **one setting per question** (never several settings bundled into one question; a call may still carry up to four questions). Each question says what the setting is used for (what it changes on the kiosk, which file holds it) and shows the current value (read from `PRIV/kiosk/files/` when it exists, else the template's); offer "keep" plus sensible alternatives. Free-text answers come through "Other". Bookmarks are the exception: ask for the folder's name, then for the list of bookmarks as one free-text answer.
 
 1. **Private repository.** A local folder, or a GitHub address to clone (into a folder the user names). It must be a git repository with an `origin` on GitHub. Check it is **private**: `gh repo view <owner/repo> --json visibility -q .visibility` when `gh` works; otherwise ask the user to confirm. A public repository → stop: the bookmarks and settings would be public, and the encrypted workspace open to offline guessing.
 2. **Downloads folder** where the planner saves files (on WSL usually `/mnt/c/Users/<windows user>/Downloads`; check it exists).
