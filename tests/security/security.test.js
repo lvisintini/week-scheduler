@@ -113,7 +113,7 @@ describe('R-SEC-04 Nothing leaves the device and nothing unexpected is stored', 
     Object.defineProperty(a.w.navigator, 'sendBeacon', { value: () => { calls.push(['beacon']); return false; }, configurable: true });
     const ImageOrig = a.w.Image; a.w.Image = function (...x) { calls.push(['image']); return new ImageOrig(...x); }; a.w.open = () => { calls.push(['open']); return null; };
     setData(a, workspace()); a.toolbar('add').click(); a.q('#fT').value = 'Tour'; a.q('#fOk').click();
-    a.toolbar('save').click(); a.click('Browser memory'); a.toolbar('save').click(); a.click('Shareable link'); await sleep(10); a.q('#xDlg input[type=text]').value = PASSWORD; a.click('Create link'); await sleep(2500);
+    a.toolbar('save').click(); a.click('Browser memory'); a.toolbar('save').click(); a.click('Shareable link'); await sleep(10); a.q('#xDlg input.pwf').value = PASSWORD; a.click('Create link'); await sleep(2500);
     a.ev('printSchedule()'); a.ev('openAgenda(0)'); a.ev('openSettings()');
     expect(calls).toEqual([]); expect(a.d.cookie).toBe('');
   });

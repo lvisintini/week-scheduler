@@ -23,8 +23,8 @@ test.describe('R-SEC-04 A full tour of the app talks to nobody', () => {
     await page.locator('.dh:not(.c)').first().click(); await page.locator('#agPrint').click(); await page.locator('#agClose').click();
     await toolbar(page, 'print').click(); await page.locator('.sbtop .gear').click(); await page.locator('#xDlg .stabs button', { hasText: 'About' }).click(); await dialogButton(page, 'Close').click(); await page.locator('.sbtop .help').click(); await dialogButton(page, 'Close').click();
     await toolbar(page, 'save').click(); await dialogButton(page, 'Browser memory').click();
-    await toolbar(page, 'save').click(); await dialogButton(page, 'Shareable link').click(); await page.locator('#xDlg input[type=text]').fill(PASSWORD); await dialogButton(page, 'Create link').click(); await expect(page.locator('#xDlg textarea')).toBeVisible({ timeout: 15000 }); await dialogButton(page, 'Copy link').click(); await dialogButton(page, 'Close').click();
-    await toolbar(page, 'save').click(); await dialogButton(page, 'JSON file').click(); await page.locator('#xDlg input[type=text]').fill(PASSWORD); await Promise.all([page.waitForEvent('download'), dialogButton(page, 'Save file').click()]);
+    await toolbar(page, 'save').click(); await dialogButton(page, 'Shareable link').click(); await page.locator('#xDlg input.pwf').fill(PASSWORD); await dialogButton(page, 'Create link').click(); await expect(page.locator('#xDlg textarea')).toBeVisible({ timeout: 15000 }); await dialogButton(page, 'Copy link').click(); await dialogButton(page, 'Close').click();
+    await toolbar(page, 'save').click(); await dialogButton(page, 'JSON file').click(); await page.locator('#xDlg input.pwf').fill(PASSWORD); await Promise.all([page.waitForEvent('download'), dialogButton(page, 'Save file').click()]);
     const outside = w.requests.filter(u => !u.startsWith(BASE + '/') && !u.startsWith('data:') && !u.startsWith('blob:')); expect(outside).toEqual([]); const own = w.requests.filter(u => u.startsWith(BASE + '/')), pics = own.filter(u => u.startsWith(BASE + '/img/'));
     expect([...new Set(own.filter(u => !pics.includes(u)))].sort()).toEqual(OWN); expect(pics.every(u => /^http:\/\/localhost:4173\/img\/help\/en\/[a-z]+\.png$/.test(u))).toBe(true);   // How to use's pictures (R-UI-17)
     expect(w.consoleErrors).toEqual([]); expect(await violations(page)).toEqual([]);
@@ -43,7 +43,7 @@ test.describe('R-SEC-04 A full tour of the app talks to nobody', () => {
     expect(r).toEqual({ keys: ['weekly-schedules-prefs', 'weekly-schedules-workspaces'], session: [], cookie: '', dbs: 0, caches: 0, workers: 0 });
   });
   test('the data of a shared link never appears in any network request (it stays in the fragment)', async ({ page, browser }) => {
-    await openApp(page); await seed(page, rich()); await toolbar(page, 'save').click(); await dialogButton(page, 'Shareable link').click(); await page.locator('#xDlg input[type=text]').fill(PASSWORD); await dialogButton(page, 'Create link').click();
+    await openApp(page); await seed(page, rich()); await toolbar(page, 'save').click(); await dialogButton(page, 'Shareable link').click(); await page.locator('#xDlg input.pwf').fill(PASSWORD); await dialogButton(page, 'Create link').click();
     const link = await page.locator('#xDlg textarea').inputValue(); const ctx = await browser.newContext(); const other = await ctx.newPage(); const w = await watch(other);
     await other.goto(link); await other.locator('#xDlg input[type=password]').fill(PASSWORD); await dialogButton(other, 'Open').click(); await expect(other.locator('#toast')).toHaveText('Shared schedule loaded');
     expect(w.requests.filter(u => u.includes('data=e1') || u.includes('#'))).toEqual([]); await ctx.close();

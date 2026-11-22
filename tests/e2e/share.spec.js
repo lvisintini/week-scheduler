@@ -7,16 +7,16 @@ const BASE = 'http://localhost:4173';
 
 async function startProtect(page, kind) {
   await toolbar(page, 'save').click(); await dialogButton(page, kind === 'link' ? 'Shareable link' : 'JSON file').click();
-  await expect(page.locator('#xDlg input[type=text]')).toBeVisible();
+  await expect(page.locator('#xDlg input.pwf')).toBeVisible();
 }
 async function makeLink(page, { anon = false } = {}) {
-  await startProtect(page, 'link'); if (anon) await page.locator('#xDlg input[type=checkbox]').check();
-  await page.locator('#xDlg input[type=text]').fill(PASSWORD); await dialogButton(page, 'Create link').click();
+  await startProtect(page, 'link'); if (anon) await page.getByRole('checkbox', { name: 'Leave out personal details' }).check();
+  await page.locator('#xDlg input.pwf').fill(PASSWORD); await dialogButton(page, 'Create link').click();
   const ta = page.locator('#xDlg textarea'); await expect(ta).toBeVisible({ timeout: 15000 }); return ta.inputValue();
 }
 async function saveFile(page, { anon = false } = {}) {
-  await startProtect(page, 'file'); if (anon) await page.locator('#xDlg input[type=checkbox]').check();
-  await page.locator('#xDlg input[type=text]').fill(PASSWORD);
+  await startProtect(page, 'file'); if (anon) await page.getByRole('checkbox', { name: 'Leave out personal details' }).check();
+  await page.locator('#xDlg input.pwf').fill(PASSWORD);
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), dialogButton(page, 'Save file').click()]);
   return dl;
 }
@@ -53,7 +53,7 @@ test.describe('R-SHARE-08 A partial file, downloaded and opened for real', () =>
       events: [ev({ id: 'h', title: 'Dinner', schedules: ['s1'], slots: [slot(0, 1080, 1140, 'A')] }), ev({ id: 'w', title: 'Office', schedules: ['s2'], slots: [slot(0, 540, 1020, 'B')] })] }));
     await startProtect(page, 'file'); await page.locator('#xDlg .partsel button', { hasText: 'Choose…' }).click();
     await page.locator('#xDlg .partg label', { hasText: 'Work' }).locator('input').uncheck(); await expect(page.locator('#xDlg .partsum')).toContainText('1 of 2 events');
-    await page.locator('#xDlg input[type=text]').fill(PASSWORD); const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), dialogButton(page, 'Save file').click()]);
+    await page.locator('#xDlg input.pwf').fill(PASSWORD); const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), dialogButton(page, 'Save file').click()]);
     const { ctx, page: other } = await visitor(browser); await openApp(other); await other.locator('#file').setInputFiles(await dl.path());
     await other.locator('#xDlg input[type=password]').fill(PASSWORD); await dialogButton(other, 'Open').click(); await dialogButton(other, 'Import').click();
     const d = await data(other); expect(d.schedules.map(s => s.name)).toEqual(['Home']); expect(d.events.map(e => e.title)).toEqual(['Dinner']); expect(d.people.map(q => q.name)).toEqual(['Ann']); await ctx.close();
@@ -152,7 +152,7 @@ test.describe('R-SHARE-07 Unencrypted JSON files, downloaded and opened for real
   test.beforeEach(async ({ page }) => { await openApp(page); await seed(page, rich()); });
   test('choosing Unencrypted shows the warning, hides the password and downloads readable weekly-schedules-<date>.json', async ({ page }) => {
     await startProtect(page, 'file'); await page.locator('#xDlg .encsel button', { hasText: 'Unencrypted' }).click();
-    await expect(page.locator('#xDlg .plainwarn')).toBeVisible(); await expect(page.locator('#xDlg input[type=text]')).toBeHidden();
+    await expect(page.locator('#xDlg .plainwarn')).toBeVisible(); await expect(page.locator('#xDlg input.pwf')).toBeHidden();
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), dialogButton(page, 'Save file').click()]);
     expect(dl.suggestedFilename()).toMatch(/^weekly-schedules-\d{4}-\d{2}-\d{2}\.json$/);
     const w = JSON.parse(fs.readFileSync(await dl.path(), 'utf8')); expect(w.people[0].name).toBe('Granny Rose'); expect(w.events[0].desc).toBe('door code 4711');
@@ -195,4 +195,24 @@ test.describe('R-DATA-08 Sample files of every published format open in a real b
       await expect(page.locator('.wsbtn .wsn')).toContainText('Family week'); expect(await page.evaluate(() => state.WS.map(w => w.name))).toEqual(['Family week', 'Grandparents']);
     });
   }
+});
+
+test.describe('R-SHARE-11 The password manager, in a real browser', () => {
+  test.beforeEach(async ({ page }) => { await openApp(page); await seed(page, rich()); await page.evaluate(() => { cw().name = 'Granny care'; }); });
+  test('Chromium offers the password through navigator.credentials.store under the workspace name; other browsers submit the form; the file still downloads', async ({ page, browserName }) => {
+    const errors = []; page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', e => errors.push(String(e)));
+    const has = await page.evaluate(() => { window.__stored = []; window.__submits = 0; const C = window.PasswordCredential; if (C && navigator.credentials) { const real = navigator.credentials.store.bind(navigator.credentials); navigator.credentials.store = c => { window.__stored.push(c.id + '|' + c.password); return real(c).catch(() => {}); }; } return !!C; });
+    if (browserName === 'chromium') expect(has).toBe(true);
+    await startProtect(page, 'file'); await expect(page.locator('#xDlg input.pwf')).toHaveValue(''); await expect(page.locator('#xDlg input.pwf')).toHaveAttribute('type', 'password');
+    await page.evaluate(() => document.querySelector('#xDlg form').addEventListener('submit', () => { window.__submits++; }));
+    await page.locator('#xDlg input.pwf').fill(PASSWORD); const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), dialogButton(page, 'Save file').click()]);
+    expect(dl.suggestedFilename()).toMatch(/-encrypted\.json$/); const r = await page.evaluate(() => [window.__stored, window.__submits]);
+    if (has) expect(r).toEqual([['Granny care|' + PASSWORD], 0]); else expect(r).toEqual([[], 1]);
+    expect(page.url()).toBe(BASE + '/'); expect(errors.filter(e => /Refused|PasswordCredential|credentials/i.test(e))).toEqual([]);
+  });
+  test('"Suggest one" shows a new strong password, and Enter in the field neither submits nor reloads the page', async ({ page }) => {
+    await startProtect(page, 'link'); await dialogButton(page, 'Suggest one').click(); const pw = page.locator('#xDlg input.pwf');
+    await expect(pw).toHaveAttribute('type', 'text'); expect(await pw.inputValue()).toMatch(/^[A-Za-z2-9]{5}(-[A-Za-z2-9]{5}){4}$/);
+    await pw.press('Enter'); await expect(page.locator('#xDlg')).toBeVisible(); expect(page.url()).toBe(BASE + '/'); await expect(page.locator('#xDlg textarea')).toHaveCount(0);
+  });
 });

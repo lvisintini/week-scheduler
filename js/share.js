@@ -76,7 +76,7 @@ function partOf(f,inc){
 export const shareOf=(inc,anon)=>{let f=buildFile();if(inc)f=partOf(f,inc);return anon?anonymised(f):f};   // what a file or link holds
 export function askPassword(blob,onOpen,onCancel){   // ask for the password of an encrypted file/link, retry on mistakes
   const body=el('div');el('p','',body).textContent=L('pwAsk');
-  const pw=el('input','',body);pw.type='password';pw.autocomplete='off';pw.style.cssText='width:100%;margin-top:8px';
+  const pw=el('input','',body);pw.type='password';pw.autocomplete='current-password';pw.style.cssText='width:100%;margin-top:8px';
   const sl=el('label','sopt',body),sc=el('input','',sl);sc.type='checkbox';sl.append(' '+L('pwShow'));sc.onchange=()=>{pw.type=sc.checked?'text':'password'};
   const msg=el('div','err',body);
   const go=async()=>{
@@ -107,7 +107,7 @@ export function openProtect(kind){   // options + password for a link or file; f
   const cry=hasCrypto();if(!cry&&kind==='link'){alert(L('noCrypto'));return}
   let plain=!cry;
   const body=el('div'),intro=el('p','note',body);intro.textContent=L(kind==='link'?'protBodyLink':'protBodyFile');
-  const pwBox=el('div'),plainBox=el('div','plainwarn',body);let upd=()=>{};
+  const pwBox=el('form'),plainBox=el('div','plainwarn',body);let upd=()=>{};
   if(kind==='file'){
     const sg=el('div','seg encsel',body);body.insertBefore(sg,plainBox);
     [[false,'encOn'],[true,'encOff']].forEach(([v,k])=>{const b=el('button','',sg);b.type='button';b.textContent=L(k);if(!v&&!cry){b.disabled=true;b.title=L('noCrypto')}b.onclick=()=>{plain=v;upd()}});
@@ -116,18 +116,32 @@ export function openProtect(kind){   // options + password for a link or file; f
   el('p','',plainBox).textContent=L('plainWarn');
   const al=el('label','sopt',body),ac=el('input','',al),asp=el('span','',al);ac.type='checkbox';asp.innerHTML=`<b>${esc(L('anonTitle'))}</b><small>${esc(L('anonTip'))}</small>`;
   const ip=incPicker(body),sum=ip.sum;
-  body.append(pwBox);el('label','',pwBox).textContent=L('protPw');
-  const row=el('div','row',pwBox),pw=el('input','',row),nb=el('button','',row);
-  pw.type='text';pw.value=genPassword();pw.spellcheck=false;pw.autocomplete='off';pw.setAttribute('aria-label',L('protPw'));   // its label above is not tied to it
+  // the password (R-SHARE-03, R-SHARE-11): a form with the workspace's name as its username and an empty field, so the browser's
+  // password manager can fill the password kept for this workspace; Suggest one makes a new strong one
+  body.append(pwBox);pwBox.onsubmit=e=>e.preventDefault();
+  const un=el('input','',pwBox);un.type='text';un.autocomplete='username';un.value=cw().name;un.hidden=true;un.tabIndex=-1;
+  const lb=el('label','',pwBox),tp=el('span','tip',lb);lb.prepend(L('protPw'));tp.textContent=' ⓘ';tp.title=tp.__t=L('protPwTip');
+  const row=el('div','row',pwBox),pw=el('input','pwf',row),nb=el('button','',row);
+  pw.type='password';pw.spellcheck=false;pw.autocomplete='current-password';pw.setAttribute('aria-label',L('protPw'));   // its label above is not tied to it
   pw.style.cssText='flex:1;font-family:monospace';
-  nb.type='button';nb.textContent=L('protNew');const msg=el('div','err',pwBox);nb.onclick=()=>{pw.value=genPassword();msg.textContent=''};
+  const sl=el('label','sopt',pwBox),sc=el('input','',sl);sc.type='checkbox';sl.append(' '+L('pwShow'));sc.onchange=()=>{pw.type=sc.checked?'text':'password'};
+  nb.type='button';nb.textContent=L('prSuggest');const msg=el('div','err',pwBox);nb.onclick=()=>{pw.value=genPassword();sc.checked=true;sc.onchange();msg.textContent=''};
   el('p','note',pwBox).textContent=L('protWarn');
   upd();if(kind==='link')plainBox.hidden=true;
   xdlg({title:L(kind==='link'?'shareTitle':'saveFileTitle'),body,buttons:[{label:L(kind==='link'?'protMakeLink':'protSaveFile'),cls:'p',fn:()=>{
     const anon=ac.checked,ic=ip.inc();if(ic){const f=partOf(buildFile(),ic);if(!f.events.length&&!f.phases.length){sum.textContent=L('partNone');return false}}
     if(plain){setTimeout(()=>saveFile(null,anon,ic),0);return}
-    const p=pw.value.trim();if(p.length<20){msg.textContent=L('protShort');return false}
+    const p=pw.value.trim();if(!p){msg.textContent=L('protEmpty');return false}if(p.length<20){msg.textContent=L('protShort');return false}
+    rememberPw(un.value,p,pwBox);
     setTimeout(()=>kind==='link'?openShare(p,anon,ic):saveFile(p,anon,ic),0)}},{label:L('cancel'),dismiss:true}]});
+}
+// R-SHARE-11: offer the password to the browser's password manager, kept under the workspace's name. Chrome and Edge are asked
+// directly (Credential Management API: they ask to save or update it, or say nothing when it is already kept); other browsers
+// notice the form's submission, if their manager watches for it. The app itself never stores the password
+function rememberPw(id,pw,form){
+  const C=window.PasswordCredential,cr=navigator.credentials;
+  if(C&&cr&&cr.store){try{cr.store(new C({id,password:pw,name:id})).catch(()=>{})}catch(e){}return}
+  try{if(form.requestSubmit)form.requestSubmit()}catch(e){}
 }
 async function openShare(pw,anon,inc){
   let link;

@@ -380,14 +380,14 @@ The planner itself still makes no network requests. The Pi downloads the file an
 
 ### 10.1 Choose the kiosk password
 
-Pick one password for the kiosk's file, at least 20 characters, and keep it in your password manager. **Use the same password every time** you save the file for the kiosk. The planner's Save dialog suggests a new random password each time, so replace that suggestion with the kiosk password.
+Pick one password for the kiosk's file, at least 20 characters (the Save dialog's **Suggest one** makes a strong one). **Use the same password every time** you save the file for the kiosk. The planner's password field starts empty, so your browser's password manager can fill it in: Chrome offers to save the password under the workspace's name the first time, and fills it in on later saves.
 
 If you save it once with a different password, the kiosk can't open the new copy. It says so and keeps showing the last copy it had.
 
 ### 10.2 Put the file in a private repository
 
 1. On GitHub, create a **private** repository, for example `kitchen-schedule`.
-2. In the planner on your computer: **Save… → JSON file**, leave **Encrypted** on, replace the suggested password with the kiosk password, then **Save file**.
+2. In the planner on your computer: **Save… → JSON file**, leave **Encrypted** on, enter the kiosk password (or let your password manager fill it in), then **Save file**.
 3. Rename the downloaded file to `weekly-schedules.json`, then add it to the repository, commit and push. You can do this on github.com with **Add file → Upload files**.
 
 ### 10.3 Give the Pi a read-only key

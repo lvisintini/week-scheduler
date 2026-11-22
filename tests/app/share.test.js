@@ -6,7 +6,7 @@ const rich = () => blank({ people: [person({ id: 'A', name: 'Granny Rose' })], s
 const fresh = (o = {}) => { const a = openApp(o); setData(a, rich()); a.ev('cw().name="Granny care"'); return a; };
 async function waitFor(fn, ms = 8000) { const t0 = Date.now(); for (;;) { const v = fn(); if (v) return v; if (Date.now() - t0 > ms) throw new Error('timed out waiting'); await new Promise(r => setTimeout(r, 25)); } }
 const protectDialog = async (a, kind) => { a.toolbar('save').click(); a.click(kind === 'link' ? 'Shareable link' : 'JSON file'); await a.sleep(10); };
-const setPw = (a, pw) => { a.q('#xDlg input[type=text]').value = pw; };
+const setPw = (a, pw) => { a.q('#xDlg input.pwf').value = pw; };
 const tick = a => { a.q('#xDlg input[type=checkbox]').checked = true; };
 async function makeLink(a, { pw = PASSWORD, anon = false } = {}) {
   await protectDialog(a, 'link'); setPw(a, pw); if (anon) tick(a); a.click('Create link');
@@ -31,8 +31,8 @@ describe('R-SHARE-01 Links are always password-protected; files are by default',
     const a = fresh(); await protectDialog(a, 'file'); expect(footer(a)).toEqual(['Save file', 'Cancel']); expect(a.dlgText()).toMatch(/password-protected \(encrypted on this device\)/);
     expect(a.qa('#xDlg .encsel button.on').map(b => b.textContent)).toEqual(['Encrypted (recommended)']); expect(a.q('#xDlg .plainwarn').hidden).toBe(true);
   });
-  it('an empty password is refused', async () => {
-    const a = fresh(); await protectDialog(a, 'file'); setPw(a, ''); a.click('Save file'); expect(a.q('#xDlg .err').textContent).toBe('The password must be at least 20 characters long.'); expect(a.w.__file).toBeUndefined();
+  it('an empty password is refused, with a hint to type one, let the password manager fill it in or use Suggest one', async () => {
+    const a = fresh(); await protectDialog(a, 'file'); setPw(a, '  '); a.click('Save file'); expect(a.q('#xDlg .err').textContent).toBe('Type a password, let your password manager fill it in, or use Suggest one.'); expect(a.w.__file).toBeUndefined();
   });
   it('R-SHARE-09 only three places create a downloadable file: the JSON file export, the statistics CSV and the calendar file', () => {
     expect((html.match(/new Blob\(/g) || []).length).toBe(3); expect(html).toMatch(/async function saveFile[\s\S]*?new Blob/); expect(html).toMatch(/const csv=\(\)=>[^\n]*new Blob/); expect(html).toMatch(/function saveIcs[^\n]*\n[^\n]*new Blob\(\[text\],\{type:'text\/calendar'\}\)/);
@@ -75,12 +75,27 @@ describe('R-SHARE-02 "Leave out personal details" option', () => {
   });
 });
 
-describe('R-SHARE-03 Passwords: strong by default, minimum 20 characters', () => {
-  it('the password field is pre-filled with a generated 25-character password in five groups', async () => {
-    const a = fresh(); await protectDialog(a, 'link'); expect(a.q('#xDlg input[type=text]').value).toMatch(/^[A-Za-z2-9]{5}(-[A-Za-z2-9]{5}){4}$/);
+const suggest = a => a.qa('#xDlg .row button').find(b => b.textContent === 'Suggest one');
+const showPw = a => a.qa('#xDlg label.sopt').find(l => l.textContent.trim() === 'Show password').querySelector('input');
+describe('R-SHARE-03 Passwords: empty and masked at first, "Suggest one" for a strong one, minimum 20 characters', () => {
+  it('the password field starts empty and masked, so the browser\'s password manager can fill it in', async () => {
+    for (const kind of ['link', 'file']) { const a = fresh(); await protectDialog(a, kind); const pw = a.q('#xDlg input.pwf'); expect(pw.value).toBe(''); expect(pw.type).toBe('password'); expect(showPw(a).checked).toBe(false); }
   });
-  it('"New password" replaces it with another generated one', async () => {
-    const a = fresh(); await protectDialog(a, 'link'); const first = a.q('#xDlg input[type=text]').value; a.qa('#xDlg .row button')[0].click(); expect(a.q('#xDlg input[type=text]').value).not.toBe(first);
+  it('"Suggest one" fills in a generated 25-character password in five groups and shows it', async () => {
+    const a = fresh(); await protectDialog(a, 'link'); suggest(a).click(); const pw = a.q('#xDlg input.pwf');
+    expect(pw.value).toMatch(/^[A-Za-z2-9]{5}(-[A-Za-z2-9]{5}){4}$/); expect(pw.type).toBe('text'); expect(showPw(a).checked).toBe(true);
+  });
+  it('"Suggest one" again replaces it with another generated password and clears an earlier message', async () => {
+    const a = fresh(); await protectDialog(a, 'link'); a.click('Create link'); expect(a.q('#xDlg .err').textContent).not.toBe('');
+    suggest(a).click(); const first = a.q('#xDlg input.pwf').value; suggest(a).click(); expect(a.q('#xDlg input.pwf').value).not.toBe(first); expect(a.q('#xDlg .err').textContent).toBe('');
+  });
+  it('"Show password" switches the field between masked and readable', async () => {
+    const a = fresh(); await protectDialog(a, 'file'); const sc = showPw(a), pw = a.q('#xDlg input.pwf');
+    sc.checked = true; sc.onchange(); expect(pw.type).toBe('text'); sc.checked = false; sc.onchange(); expect(pw.type).toBe('password');
+  });
+  it('a suggested password is the one used for the link', async () => {
+    const a = fresh(); await protectDialog(a, 'link'); suggest(a).click(); const pw = a.q('#xDlg input.pwf').value; a.click('Create link');
+    await waitFor(() => a.q('#xDlg textarea')); expect(a.q('#xDlg p b').textContent).toBe(pw);
   });
   it('a password shorter than 20 characters is refused with a message and the dialog stays open', async () => {
     const a = fresh(); await protectDialog(a, 'link'); setPw(a, 'a'.repeat(19)); a.click('Create link'); expect(a.q('#xDlg .err').textContent).toContain('at least 20 characters'); expect(a.dlgOpen()).toBe(true);
@@ -286,12 +301,12 @@ describe('R-SHARE-07 Unencrypted JSON files, only when chosen, with a clear warn
   async function makePlain(a, { anon = false } = {}) { await choosePlain(a); if (anon) tick(a); a.click('Save file'); await waitFor(() => a.w.__file); return a.w.__file; }
   it('choosing "Unencrypted" hides the password and shows a warning about who can read the file', async () => {
     const a = fresh(); await choosePlain(a);
-    expect(a.q('#xDlg input[type=text]').closest('[hidden]')).not.toBeNull(); const w = a.q('#xDlg .plainwarn');
+    expect(a.q('#xDlg input.pwf').closest('[hidden]')).not.toBeNull(); const w = a.q('#xDlg .plainwarn');
     expect(w.hidden).toBe(false); expect(w.textContent).toMatch(/Anyone who gets this file can read everything/); expect(w.textContent).toMatch(/vulnerable/); expect(w.textContent).toContain('Leave out personal details');
   });
   it('switching back to "Encrypted" brings the password field back and hides the warning', async () => {
     const a = fresh(); await choosePlain(a); a.qa('#xDlg .encsel button')[0].click();
-    expect(a.q('#xDlg input[type=text]').closest('[hidden]')).toBeNull(); expect(a.q('#xDlg .plainwarn').hidden).toBe(true);
+    expect(a.q('#xDlg input.pwf').closest('[hidden]')).toBeNull(); expect(a.q('#xDlg .plainwarn').hidden).toBe(true);
   });
   it('the unencrypted file is readable JSON with everything in it, named weekly-schedules-<date>.json, and needs no password', async () => {
     const a = fresh(); await choosePlain(a); setPw(a, ''); a.click('Save file'); await waitFor(() => a.w.__file);
@@ -380,4 +395,50 @@ describe('R-SHARE-06 Downloaded files are named after today\'s local date, not t
     a.ev('saveIcs("x")'); expect(a.w.__download).toBe('weekly-schedules-2026-10-23.ics');
     a.ev('openStats()'); a.click('Download CSV'); expect(a.w.__download).toBe('weekly-schedules-stats-2026-10-23.csv');
   }));
+});
+
+describe('R-SHARE-11 The browser\'s password manager keeps the password of a workspace (the app never does)', () => {
+  const credStub = a => { const stored = []; a.w.PasswordCredential = class { constructor(o) { Object.assign(this, o); } };
+    Object.defineProperty(a.w.navigator, 'credentials', { configurable: true, value: { store: c => { stored.push({ id: c.id, password: c.password, name: c.name }); return Promise.resolve(); } } }); return stored; };
+  it('the password is in a form with a hidden username field holding the workspace\'s name, as password managers expect', async () => {
+    const a = fresh(); await protectDialog(a, 'file'); const pw = a.q('#xDlg input.pwf'), form = pw.closest('form'); expect(form).not.toBeNull();
+    const un = form.querySelector('input[autocomplete=username]'); expect(un.value).toBe('Granny care'); expect(un.hidden).toBe(true); expect(un.tabIndex).toBe(-1);
+    expect(pw.getAttribute('autocomplete')).toBe('current-password'); expect(pw.type).toBe('password');
+  });
+  it('submitting the form (Enter in the field) never reloads the page or leaves the dialog', async () => {
+    const a = fresh(); await protectDialog(a, 'link'); const form = a.q('#xDlg input.pwf').closest('form');
+    const e = new a.w.Event('submit', { cancelable: true }); form.dispatchEvent(e); expect(e.defaultPrevented).toBe(true); expect(a.dlgOpen()).toBe(true);
+  });
+  it('the field\'s tooltip explains one password per workspace, kept by the password manager under the workspace\'s name', async () => {
+    const a = fresh(); await protectDialog(a, 'file'); const tip = a.q('#xDlg form .tip'); expect(tip.title).toMatch(/one password per workspace/); expect(tip.title).toMatch(/workspace's name/); expect(tip.title).toMatch(/never keeps the password/); expect(tip.__t).toBe(tip.title);
+  });
+  it('in Chrome (PasswordCredential) saving a file offers the password to the manager under the workspace\'s name', async () => {
+    const a = fresh(); const stored = credStub(a); await makeFile(a); expect(stored).toEqual([{ id: 'Granny care', password: PASSWORD, name: 'Granny care' }]);
+  });
+  it('in Chrome creating a link offers its password too, and the link still opens with it', async () => {
+    const a = fresh(); const stored = credStub(a); const link = await makeLink(a); expect(stored).toEqual([{ id: 'Granny care', password: PASSWORD, name: 'Granny care' }]); expect(link).toContain('#data=e1.');
+  });
+  it('a refused password (too short) and an unencrypted file are never offered to the manager', async () => {
+    const a = fresh(); const stored = credStub(a); await protectDialog(a, 'link'); setPw(a, 'short'); a.click('Create link'); expect(stored).toEqual([]);
+    a.click('Cancel'); await protectDialog(a, 'file'); a.qa('#xDlg .encsel button').find(b => b.textContent === 'Unencrypted').click(); a.click('Save file'); await waitFor(() => a.w.__file); expect(stored).toEqual([]);
+  });
+  it('a manager that fails or refuses does not stop the file from being saved', async () => {
+    const a = fresh(); credStub(a); a.w.navigator.credentials.store = () => Promise.reject(new Error('no')); const text = await makeFile(a); expect(JSON.parse(text).format).toBe('weekly-schedules-encrypted');
+  });
+  it('without PasswordCredential the form is submitted (and the submission cancelled), which other managers notice', async () => {
+    const a = fresh(); await protectDialog(a, 'file'); const form = a.q('#xDlg input.pwf').closest('form'); let seen = 0; form.addEventListener('submit', () => { seen++; });
+    setPw(a, PASSWORD); a.click('Save file'); await waitFor(() => a.w.__file); expect(seen).toBe(1);
+  });
+  it('the app keeps the password nowhere: not in browser memory, settings or the workspace', async () => {
+    const a = fresh(); credStub(a); a.toolbar('save').click(); a.click('Browser memory'); await makeLink(a); await makeFile(a);
+    expect(Object.values(a.storage()).join('\n')).not.toContain(PASSWORD); expect(a.ev('JSON.stringify(state)')).not.toContain(PASSWORD);
+  });
+  it('the dialog that opens a file or link lets the password manager fill in the password', async () => {
+    const a = fresh(); const b = openApp({ url: await makeLink(a) }); await b.sleep(10); expect(b.q('#xDlg input[type=password]').getAttribute('autocomplete')).toBe('current-password');
+  });
+  it('the Spanish tooltip and hint say the same', async () => {
+    const a = fresh({ languages: ['es-ES'] }); a.toolbar('save').click(); a.click('Archivo JSON'); await a.sleep(10);
+    expect(a.q('#xDlg form .tip').title).toMatch(/una contraseña por espacio/); a.click('Guardar archivo'); expect(a.q('#xDlg .err').textContent).toMatch(/Sugerir una/);
+    expect(a.qa('#xDlg .row button').map(b => b.textContent)).toEqual(['Sugerir una']);
+  });
 });
