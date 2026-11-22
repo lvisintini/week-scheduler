@@ -73,13 +73,14 @@ Then set `templateCommit` in `sync.json` to the `HEAD <sha>` the script printed.
 - Any file in `kiosk/files/` changed: run the installer on the Pi (below). It needs the read-only overlay off.
 
 ## Pi commands
-First time (after steps 1–4 of the guide, `sudo apt install -y git`, and the deploy key of 10.3; then the password of 10.4):
+First time (after steps 1–4 of the guide, `sudo apt install -y git` and the deploy key of 10.3; with a motion sensor, also `sudo apt install -y python3-gpiozero python3-evdev` (step 9.2) first, so the dimmer the installer turns on can start). The kiosk folder comes first, since the password of 10.4 is stored in it:
 ```bash
 mkdir -p ~/kiosk
+( umask 077; read -rsp "Kiosk password: " p; echo; printf '%s\n' "$p" > ~/kiosk/data-password )
 GIT_SSH_COMMAND="ssh -i ~/.ssh/kiosk_data -o IdentitiesOnly=yes" git clone --depth 1 --branch <BRANCH> <REPO> ~/kiosk/data-repo
 bash ~/kiosk/data-repo/kiosk/files/kiosk-install.sh
 sudo reboot
 ```
-The rest of the guide still applies, minus its copy commands: the taps of step 8 and, with a motion sensor, `sudo apt install -y python3-gpiozero python3-evdev` (step 9.2).
+The rest of the guide still applies, minus its copy commands: the taps of step 8.
 
 After an update: `bash ~/kiosk/data-repo/kiosk/files/kiosk-install.sh` (it fetches first, shows each change and asks; `--dry-run` only shows).
