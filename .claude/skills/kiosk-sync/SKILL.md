@@ -52,7 +52,7 @@ Ask with AskUserQuestion, **one setting per question** (never several settings b
 - `merged`: the template's changes are in the user's copy; show the user `git -C PRIV diff -- kiosk/files/<f>` briefly.
 - `conflict <n>`: `<<<<<<< yours … ======= … >>>>>>> template` markers are in the file. Read the template change (`git -C WS log --oneline <templateCommit>..HEAD -- docs/kiosk/files/<f>` and its diff) and resolve: keep the user's settings and own additions (e.g. an extra Chromium flag), take the template's structure. If the intent is unclear, ask. No markers may remain.
 - `added-upstream`: a new template file. Ask; copy it in (`chmod 755` if a script) or add it to `skip`. A new file with placeholders gets the setup questions it needs.
-- `removed-upstream`: ask; usually delete the copy (the installer then leaves the Pi's installed copy alone: say so, and how to remove it there).
+- `removed-upstream`: ask; usually delete the copy. The installer then leaves the Pi's installed copy alone, unless the file is in its `RETIRED` list (files that do harm, such as the old `99-kiosk-no-pointer.rules`), which it removes after asking: say which, and for any other file how to remove it on the Pi.
 - `you-removed`: the user deleted a file that is not in `skip`; ask whether to add it to `skip` or restore it.
 - `error`: stop and show it.
 Then set `templateCommit` in `sync.json` to the `HEAD <sha>` the script printed.

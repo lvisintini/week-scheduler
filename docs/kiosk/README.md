@@ -151,14 +151,13 @@ rm -rf ~/kiosk-files && mkdir ~/kiosk-files && curl -fsSL https://github.com/lvi
 ls ~/kiosk-files
 ```
 
-You should see `99-kiosk-no-pointer.rules`, the four `kiosk-data` files, `kiosk-install.sh`, `kiosk.desktop`, `kiosk.json`, `screen-dimmer.py`, `screen-dimmer.service` and `start.sh`. The next steps copy each one into place. `~/kiosk-files` is only a download folder: run the same command again whenever you want the latest versions (see [Getting newer versions of the files](#getting-newer-versions-of-the-files)).
+You should see the four `kiosk-data` files, `kiosk-install.sh`, `kiosk.desktop`, `kiosk.json`, `screen-dimmer.py`, `screen-dimmer.service` and `start.sh`. The next steps copy each one into place. `~/kiosk-files` is only a download folder: run the same command again whenever you want the latest versions (see [Getting newer versions of the files](#getting-newer-versions-of-the-files)).
 
 | File | Goes to | Step |
 |---|---|---|
 | [`kiosk.json`](files/kiosk.json) | `/etc/chromium/policies/managed/kiosk.json` | 5 |
 | [`start.sh`](files/start.sh) | `~/kiosk/start.sh` | 6 |
 | [`kiosk.desktop`](files/kiosk.desktop) | `~/.config/autostart/kiosk.desktop` | 7 |
-| [`99-kiosk-no-pointer.rules`](files/99-kiosk-no-pointer.rules) | `/etc/udev/rules.d/99-kiosk-no-pointer.rules` | 8 |
 | [`screen-dimmer.py`](files/screen-dimmer.py) | `/usr/local/bin/screen-dimmer.py` | 9 |
 | [`screen-dimmer.service`](files/screen-dimmer.service) | `/etc/systemd/system/screen-dimmer.service` | 9 |
 | [`kiosk-data.sh`](files/kiosk-data.sh) | `~/kiosk/kiosk-data.sh` | 10 |
@@ -264,23 +263,16 @@ Chromium doesn't open the keyboard by itself when you tap a text field. It doesn
 
 If there's no keyboard button, open the same **Display** settings and set **On-screen Keyboard** to **Enabled always**.
 
-### No mouse pointer
+### The mouse pointer
 
-A **mouse pointer in the middle of the screen**, with no mouse plugged in, comes from the Pi itself. Its HDMI-CEC input (the HDMI port's remote-control link) tells the system it's a mouse, even with the screen on the ribbon cable, and the desktop draws a pointer whenever a mouse exists. This lists the input devices the system counts as a mouse; with no mouse plugged in you'll see one named `vc4…`:
+A **mouse pointer** may show where you last tapped. That's normal: the desktop turns each tap into a mouse click, which is how its taskbar, its menus and Chromium receive taps.
 
-```bash
-udevadm info --export-db | awk -v RS= '/ID_INPUT_MOUSE=1/' | grep '^E: NAME='
-```
-
-This rule takes the mouse tag off that device only. Touch keeps working, and a real mouse still shows its pointer if you plug one in:
+Don't hide it by taking away the system's mouse. With no mouse plugged in, the only device the system counts as one is the Pi's HDMI-CEC input (the HDMI port's remote-control link). Without it, the desktop has nowhere to send those clicks, and touch then does nothing anywhere, taskbar included. The screen still wakes when touched, since the dimmer reads the touchscreen directly. An earlier version of this guide did exactly that with a rule named `99-kiosk-no-pointer.rules`. If you installed it, remove it and reboot (`kiosk-install.sh` does this for you):
 
 ```bash
-sudo install -m 644 ~/kiosk-files/99-kiosk-no-pointer.rules /etc/udev/rules.d/
-sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=input
+sudo rm -f /etc/udev/rules.d/99-kiosk-no-pointer.rules
 sudo reboot
 ```
-
-The kiosk comes back without the pointer. Run the first command again: the `vc4…` device is no longer listed.
 
 ---
 
@@ -561,7 +553,7 @@ diff /etc/chromium/policies/managed/kiosk.json ~/kiosk-files/kiosk.json
 diff ~/kiosk/kiosk-data.conf ~/kiosk-files/kiosk-data.conf
 ```
 
-No output means nothing changed. If you added a flag to `start.sh` yourself (for example `--disable-gpu` from Troubleshooting), add it again to the new copy. Restart Chromium afterwards (`pkill -f /usr/lib/chromium/chromium`); after a new `start.sh` or `kiosk.desktop`, reboot instead. Restart the dimmer if you updated it (`sudo systemctl daemon-reload && sudo systemctl restart screen-dimmer`).
+No output means nothing changed. If you added a flag to `start.sh` yourself (for example `--disable-gpu` from Troubleshooting), add it again to the new copy. Restart Chromium afterwards (`pkill -f /usr/lib/chromium/chromium`); after a new `start.sh` or `kiosk.desktop`, reboot instead. Restart the dimmer if you updated it (`sudo systemctl daemon-reload && sudo systemctl restart screen-dimmer`). If you installed `99-kiosk-no-pointer.rules` from an earlier version of this guide, remove it as in [step 8](#the-mouse-pointer).
 
 To skip all this, keep your own copies in your private repository (next section): your settings then live there, and updates are merged into them for you.
 
@@ -597,7 +589,7 @@ Use the same address as `REPO` in your `kiosk-data.conf`, exactly. The taps in s
 bash ~/kiosk/data-repo/kiosk/files/kiosk-install.sh
 ```
 
-It fetches your repository first, shows what changed in each file, asks, then copies only the changed files into place and restarts only what needs it (the dimmer, the timer, Chromium). After a new `start.sh` or `kiosk.desktop` it asks you to reboot. Add `--dry-run` to only see what would change. It refuses while the [read-only SD card](#read-only-sd-card-protects-against-power-cuts) is on, since nothing would stick, and skips any file that still holds the template's examples.
+It fetches your repository first, shows what changed in each file, asks, then copies only the changed files into place and restarts only what needs it (the dimmer, the timer, Chromium). It also removes files that earlier versions of this guide installed and that now do harm (the old `99-kiosk-no-pointer.rules`). After a new `start.sh` or `kiosk.desktop`, or a removed rule, it asks you to reboot. Add `--dry-run` to only see what would change. It refuses while the [read-only SD card](#read-only-sd-card-protects-against-power-cuts) is on, since nothing would stick, and skips any file that still holds the template's examples.
 
 ### SSH keys instead of a password
 
@@ -641,7 +633,8 @@ free -h
 | Screen never dims | Something keeps triggering the sensor, often heat from a hob, radiator or sunny window. Watch it with the test command in step 9.2, then re-aim it. Check the service is running with `systemctl status screen-dimmer`. |
 | Screen-dimmer says "No backlight found" | The display isn't detected; check the ribbon cable and power lead. |
 | No Recipes folder or Home button | The settings file has a mistake. Run `python3 -m json.tool /etc/chromium/policies/managed/kiosk.json` and fix the line it reports. |
-| A mouse pointer is visible | With no mouse plugged in, install the rule in [step 8](#no-mouse-pointer). If the pointer is still there, run that step's first command to see which device still counts as a mouse, and put its name (without the quotes) in place of `vc4*` in `/etc/udev/rules.d/99-kiosk-no-pointer.rules`, then reboot. A plugged-in mouse always shows a pointer. |
+| Touch does nothing anywhere, taskbar and menu included, though a touch still wakes the screen | The rule `99-kiosk-no-pointer.rules` from an earlier version of this guide took the system's mouse away: remove it as in [step 8](#the-mouse-pointer) and reboot. To confirm, `WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) wev` (from `sudo apt install wev`) prints `capabilities: keyboard touch` without `pointer` when that is the cause. |
+| A mouse pointer is visible | Normal: it shows where you last tapped (see [step 8](#the-mouse-pointer)). |
 | "Restore pages?" bar after a power cut | `start.sh` handles this. If it still appears, delete `~/kiosk/profile` and reboot. |
 | Slow, or tabs reload when you switch | Memory is tight, and the desktop uses some of it. Close tabs you're done with, and use recipe "print" pages. |
 | Step 10: the planner shows an old copy or the starting workspace | Run `~/kiosk/kiosk-data.sh; echo $?` and read the message, and see `~/kiosk/kiosk-data.log`. `Permission denied (publickey)`: the deploy key isn't on that repository, or `REPO` is wrong. `is not in the repository`: check `FILE` and `BRANCH`. `not an encrypted file`: save it with **Encrypted** on. |

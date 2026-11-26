@@ -56,7 +56,6 @@ main() {
 kiosk.json|$E/etc/chromium/policies/managed/kiosk.json|644|root
 start.sh|$H/kiosk/start.sh|755|you
 kiosk.desktop|$H/.config/autostart/kiosk.desktop|644|you
-99-kiosk-no-pointer.rules|$E/etc/udev/rules.d/99-kiosk-no-pointer.rules|644|root
 screen-dimmer.py|$E/usr/local/bin/screen-dimmer.py|755|root
 screen-dimmer.service|$E/etc/systemd/system/screen-dimmer.service|644|root
 kiosk-data.sh|$H/kiosk/kiosk-data.sh|755|you
@@ -90,12 +89,24 @@ kiosk-data@.timer|$E/etc/systemd/system/kiosk-data@.timer|644|root"
     CHANGED+=("$name|$dest|$mode|$owner|$new")
   done <<< "$TABLE"
 
+  # Files that earlier versions of the guide installed and that now do harm: removed, after asking.
+  # where it is | why it goes
+  local RETIRED="
+$E/etc/udev/rules.d/99-kiosk-no-pointer.rules|it took away the system's only mouse, so the desktop's taps-as-clicks reached nothing and touch did nothing anywhere"
+  local REMOVE=() why
+  while IFS='|' read -r dest why; do
+    [ -n "$dest" ] && [ -f "$dest" ] || continue
+    echo
+    echo "=== $dest (to remove: $why)"
+    REMOVE+=("$dest")
+  done <<< "$RETIRED"
+
   echo
-  if [ ${#CHANGED[@]} = 0 ]; then
+  if [ ${#CHANGED[@]} = 0 ] && [ ${#REMOVE[@]} = 0 ]; then
     echo "Everything is up to date."
     exit 0
   fi
-  echo "${#CHANGED[@]} file(s) to install."
+  echo "${#CHANGED[@]} file(s) to install, ${#REMOVE[@]} to remove."
   if [ "$DRY" = 1 ]; then
     echo "Dry run: nothing changed."
     exit 0
@@ -105,7 +116,7 @@ kiosk-data@.timer|$E/etc/systemd/system/kiosk-data@.timer|644|root"
       echo "kiosk-install: not asking without a terminal; run it again with --yes" >&2
       exit 1
     fi
-    read -rp "Install them? [y/N] " a
+    read -rp "Go ahead? [y/N] " a
     case "$a" in y|Y|yes|Yes) ;; *) echo "Nothing changed."; exit 0 ;; esac
   fi
 
@@ -121,11 +132,17 @@ kiosk-data@.timer|$E/etc/systemd/system/kiosk-data@.timer|644|root"
     case "$name" in
       kiosk.json) chromium=1 ;;
       start.sh|kiosk.desktop) reboot=1 ;;
-      99-kiosk-no-pointer.rules) udev=1 ;;
       screen-dimmer.py) dimmer=1 ;;
       screen-dimmer.service) units=1; dimmer=1 ;;
       kiosk-data.sh|kiosk-data.conf) data=1 ;;
       kiosk-data@.service|kiosk-data@.timer) units=1; timer=1 ;;
+    esac
+  done
+  for dest in "${REMOVE[@]}"; do
+    $SUDO rm -f "$dest" || { echo "kiosk-install: could not remove $dest" >&2; exit 1; }
+    echo "Removed $dest"
+    case "$dest" in
+      */udev/rules.d/*) udev=1; reboot=1 ;;   # the desktop takes in its input devices at login
     esac
   done
 
@@ -149,7 +166,7 @@ kiosk-data@.timer|$E/etc/systemd/system/kiosk-data@.timer|644|root"
     chromium=1
   fi
   if [ "$reboot" = 1 ]; then
-    echo "start.sh or kiosk.desktop changed: reboot to use them (sudo reboot)."
+    echo "start.sh, kiosk.desktop or an input rule changed: reboot to use them (sudo reboot)."
   elif [ "$chromium" = 1 ]; then
     pkill -u "$USER" -f /usr/lib/chromium/chromium && echo "Restarted Chromium."
   fi
