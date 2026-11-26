@@ -181,7 +181,7 @@ sudo raspi-config nonint do_boot_behaviour B4
 
 Chromium reads settings from a file in `/etc/chromium/policies/managed/`. Using that file means no clicking through menus on the touchscreen. It:
 
-- opens the **week planner** at start-up and makes it the **Home** button
+- opens the **week planner** at start-up and makes it the **Home** button, with any other start pages you list in tabs of their own behind it
 - shows the **bookmarks bar**, with a **Recipes** folder you control from this file
 - turns off sign-in prompts, translation pop-ups, password saving and other nags
 
@@ -209,7 +209,7 @@ The start script launches Chromium with the right settings ([see the file](files
 install -D -m 755 ~/kiosk-files/start.sh ~/kiosk/start.sh
 ```
 
-It has no settings to change. It starts Chromium and, whenever Chromium closes (a crash, someone closing it, or a new workspace from step 10), starts it again two seconds later. What the Chromium flags do:
+It has no settings to change. It starts Chromium (with step 10, at your workspace's address, followed by the other start pages of step 5) and, whenever Chromium closes (a crash, someone closing it, or a new workspace from step 10), starts it again two seconds later. What the Chromium flags do:
 
 | Flag | Why |
 |---|---|
@@ -457,7 +457,7 @@ Change it in the planner on your computer, save it again as in 10.2 (same name, 
 | Show only some people's activities | In Live View, tap the names at the bottom: a tap hides or shows that person, and **All** brings them all back. It's the same as the person's eye in the sidebar. With Step 10, the kiosk goes back to the eyes saved in the file whenever it restarts. |
 | Use the whole screen for Live View | In Live View, tap the **full-screen** button just above the red stop button. Chromium's toolbar, the bookmarks bar and the taskbar go away; tap it again, or stop Live View, to get them back for the recipes and the keyboard. |
 | Open a recipe | Tap **Recipes** on the bookmarks bar, then pick one. It opens in the current tab. To keep the planner open as well, tap **+** for a new tab first. |
-| Switch between planner and recipe | Tap the tabs at the top. |
+| Switch between planner and recipe | Tap the tabs at the top. Pages listed as start pages (see [Start pages in tabs of their own](#start-pages-in-tabs-of-their-own)) are already open there. |
 | Finish with a recipe | Tap the **×** on its tab. Closing tabs frees memory. |
 | Go back a page | Tap the **Back** arrow. |
 | Type something (a web address, a search) | Tap the **keyboard button** on the taskbar, tap where you want to type, and type. Tap the button again to hide the keyboard. |
@@ -497,7 +497,17 @@ python3 -m json.tool /etc/chromium/policies/managed/kiosk.json > /dev/null && ec
 pkill -f /usr/lib/chromium/chromium
 ```
 
-The planner address appears twice in the file, under `HomepageLocation` and `RestoreOnStartupURLs`. Change both if it ever moves.
+### Start pages in tabs of their own
+
+`RestoreOnStartupURLs` lists the pages Chromium opens at start-up, each in its own tab. The planner comes first, and its tab is the one shown; add others after it to have them ready in the tabs behind (with step 10 too: `start.sh` adds them after your workspace's address). For example, the planner with a recipe site in a second tab:
+
+```json
+  "RestoreOnStartupURLs": ["https://lvisintini.github.io/week-scheduler/", "https://www.example.com/recipes/"],
+```
+
+Each start page holds memory from the moment the kiosk starts, so keep it to one or two.
+
+The planner address appears twice in the file, under `HomepageLocation` and first in `RestoreOnStartupURLs`. Change both if it ever moves.
 
 ---
 
