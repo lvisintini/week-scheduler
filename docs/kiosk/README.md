@@ -290,7 +290,7 @@ A PIR sensor only notices *movement*. If you stand still reading a recipe, touch
 
 ### 9.1 Wire the sensor
 
-With the Pi **unplugged**, connect the Adafruit Mini PIR with three female-to-female jumper wires. Check the labels printed on the sensor's board for which pin is which:
+With the Pi **unplugged**, connect the Adafruit Mini PIR with three female-to-female jumper wires. Check the labels printed on the sensor's board for which pin is which; the order differs between makes, and power the wrong way round can damage the sensor:
 
 | Sensor pin | Pi pin |
 |---|---|
@@ -298,7 +298,20 @@ With the Pi **unplugged**, connect the Adafruit Mini PIR with three female-to-fe
 | Output (OUT) | **Pin 11** (GPIO17) |
 | Ground (−, GND) | **Pin 9** (GND) |
 
-Pins 1, 9 and 11 are on the left-hand column of the header, while the display's power lead uses pins 2 and 6 on the right, so they don't clash. The sensor's output is 3.3V, which is safe for the Pi.
+Pins 1, 9 and 11 are on the inner row of the header, while the display's power lead uses pins 2 and 6 on the outer row, so they don't clash. The sensor's output is 3.3V, which is safe for the Pi. Counting from the end where the display's wires are:
+
+```
+            inner row       outer row
+  3.3V   pin 1  ●  ← VCC     ● pin 2   5V   ← display power
+         pin 3  ●            ● pin 4   5V
+         pin 5  ●            ● pin 6   GND  ← display ground
+         pin 7  ●            ● pin 8
+  GND    pin 9  ●  ← GND     ● pin 10
+  GPIO17 pin 11 ●  ← OUT     ● pin 12
+         pin 13 ●            ● pin 14  GND
+```
+
+**With a fan** on the header (often on pin 4 and a ground pin such as 6 or 9): if it already uses pin 9, put the sensor's ground on **pin 14** instead, the outer row's seventh pin, just past pin 11. Any ground pin works. `pinout` on the Pi shows the whole header.
 
 **Where to put it:** below the screen, facing into the room and angled slightly down towards where people stand. Keep it out of view of the hob, oven or a radiator, since a PIR reacts to heat moving. It can't see through glass or plastic, so the white dome must stay uncovered.
 
@@ -310,11 +323,13 @@ Power on and SSH in. Install the two Python libraries the service uses:
 sudo apt install -y python3-gpiozero python3-evdev
 ```
 
-**Check the sensor.** This prints a line every time it sees movement. Wave a hand in front of it, then press **Ctrl+C** to stop:
+**Check the sensor.** Give it a minute after power-on to settle. This shows the sensor's output once a second for a minute. Keep still or out of its view for the first few seconds, then wave a hand in front of it, stop, and wave again:
 
 ```bash
-python3 -c "from gpiozero import MotionSensor; from signal import pause; s = MotionSensor(17); s.when_motion = lambda: print('motion'); pause()"
+for i in $(seq 60); do echo "$(date +%T) $(pinctrl get 17)"; sleep 1; done
 ```
+
+Each line ends in `lo` (nothing seen) or `hi` (movement, for a few seconds after each wave). It works when the lines change between the two. Always `lo` or always `hi` usually means a wire isn't making contact (a loose or badly crimped jumper is common) or is on the wrong pin: check them with the Pi unplugged. Always `hi` can also be something in its view that keeps triggering it (see *Screen never dims* in Troubleshooting). It only reads the pin, so it also works later with the dimmer running.
 
 **Check the brightness control.** Run these one at a time; the screen should go dim, then back to full:
 
@@ -641,6 +656,7 @@ free -h
 | The screen goes black after a few minutes, with the dimmer off | The desktop's screen blanking is on. Switch it off as in [step 8](#keep-the-screen-on). |
 | Screen dims or switches off while someone is there | Lengthen `DIM_AFTER` in step 9.4, or check the sensor's aim. If it's out of the way of the room, it can't see people. |
 | Screen never dims | Something keeps triggering the sensor, often heat from a hob, radiator or sunny window. Watch it with the test command in step 9.2, then re-aim it. Check the service is running with `systemctl status screen-dimmer`. |
+| Screen doesn't wake when someone walks up (a tap still wakes it) | Run the sensor test in step 9.2. Always `lo` or always `hi`: a wire usually isn't making contact or is on the wrong pin (see 9.1, and its note on fans). |
 | Screen-dimmer says "No backlight found" | The display isn't detected; check the ribbon cable and power lead. |
 | No Recipes folder or Home button | The settings file has a mistake. Run `python3 -m json.tool /etc/chromium/policies/managed/kiosk.json` and fix the line it reports. |
 | Touch does nothing anywhere, taskbar and menu included, though a touch still wakes the screen | The rule `99-kiosk-no-pointer.rules` from an earlier version of this guide took the system's mouse away: remove it as in [step 8](#the-mouse-pointer) and reboot. To confirm, `WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) wev` (from `sudo apt install wev`) prints `capabilities: keyboard touch` without `pointer` when that is the cause. |
