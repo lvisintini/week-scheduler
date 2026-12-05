@@ -10,7 +10,7 @@ A clean, from-scratch guide to turning a **Raspberry Pi 3B** and the official **
 - an **on-screen keyboard** from the taskbar, for web addresses and searches
 - automatic start on power-up, and automatic restart if the browser ever closes or crashes
 
-**Step 9** adds a **motion sensor**. The screen dims when nobody is around, then switches off, and wakes as soon as someone walks up or touches it.
+**Step 9** adds a **motion sensor**. The screen dims when nobody is around, then switches off, and wakes as soon as someone walks up or touches it. At night it wakes at low brightness, so it doesn't glare in a dark room.
 
 **Step 10** shows **your own workspace**, kept as an encrypted file in a **private GitHub repository**. The Pi fetches it, and fetches it again when you push a new copy, with no typing on the touchscreen.
 
@@ -283,6 +283,8 @@ A small background service controls the display's brightness:
 | Situation | Screen |
 |---|---|
 | Someone moves in front of it, or touches it | **Full brightness**, straight away |
+| At night (22:00 to 06:30), someone moves in front of it | **15%**, fading up over a second or two, so it doesn't glare in a dark kitchen |
+| At night, someone touches it | **Full brightness**, until it next dims |
 | 5 minutes with no movement or touch | **Dims** to 10% |
 | 15 minutes with no movement or touch | **Backlight off** |
 
@@ -368,9 +370,14 @@ sudo systemctl restart screen-dimmer
 |---|---|---|
 | `DIM_AFTER` | `5 * 60` | Seconds without activity before dimming |
 | `OFF_AFTER` | `15 * 60` | Seconds before switching off; `0` keeps it dimmed instead |
-| `DIM_PERCENT` | `10` | Brightness when dimmed |
-| `BRIGHT_PERCENT` | `100` | Normal brightness. Lower it if the screen is too bright in the evening. |
+| `DIM_PERCENT` | `10` | Brightness when dimmed (at night never above `NIGHT_PERCENT`) |
+| `BRIGHT_PERCENT` | `100` | Normal brightness, and at night after a touch |
+| `NIGHT_FROM` | `"22:00"` | When night starts (24-hour clock, in quotes) |
+| `NIGHT_UNTIL` | `"06:30"` | When night ends. The same time in both means no night: movement always gives full brightness. |
+| `NIGHT_PERCENT` | `15` | Brightness at night when movement wakes it. Lower it if it's still too bright in the dark; even the lowest level gives some light. |
 | `PIR_GPIO` | `17` | Change this only if you wired the sensor to a different pin |
+
+The night hours go by the Pi's clock, which uses the time zone chosen in step 1 and sets itself from the internet. Check both with `timedatectl` (look for `Time zone` and `System clock synchronized: yes`); change the time zone with `sudo timedatectl set-timezone Europe/London` (your own zone). The Pi has no clock battery: after a power cut without Wi-Fi it starts from the last time it saved, until it can reach the internet again.
 
 > **Tapping a dark screen:** if the screen is fully off and you tap it, that first tap also reaches whatever is on screen. Usually the sensor wakes the screen before your finger gets there, but tap an empty area to be safe.
 
@@ -657,6 +664,8 @@ free -h
 | Screen dims or switches off while someone is there | Lengthen `DIM_AFTER` in step 9.4, or check the sensor's aim. If it's out of the way of the room, it can't see people. |
 | Screen never dims | Something keeps triggering the sensor, often heat from a hob, radiator or sunny window. Watch it with the test command in step 9.2, then re-aim it. Check the service is running with `systemctl status screen-dimmer`. |
 | Screen doesn't wake when someone walks up (a tap still wakes it) | Run the sensor test in step 9.2. Always `lo` or always `hi`: a wire usually isn't making contact or is on the wrong pin (see 9.1, and its note on fans). |
+| The screen wakes dim during the day, or bright at night | The Pi's clock or time zone is wrong: check with `timedatectl` (step 9.4). Or the night hours aren't what you want: change `NIGHT_FROM` and `NIGHT_UNTIL` in step 9.4. |
+| Screen-dimmer stops with "Night hours must look like 22:00" | Fix `NIGHT_FROM` or `NIGHT_UNTIL` in step 9.4: two digits for the hour and two for the minutes, in quotes. |
 | Screen-dimmer says "No backlight found" | The display isn't detected; check the ribbon cable and power lead. |
 | No Recipes folder or Home button | The settings file has a mistake. Run `python3 -m json.tool /etc/chromium/policies/managed/kiosk.json` and fix the line it reports. |
 | Touch does nothing anywhere, taskbar and menu included, though a touch still wakes the screen | The rule `99-kiosk-no-pointer.rules` from an earlier version of this guide took the system's mouse away: remove it as in [step 8](#the-mouse-pointer) and reboot. To confirm, `WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) wev` (from `sudo apt install wev`) prints `capabilities: keyboard touch` without `pointer` when that is the cause. |

@@ -3,6 +3,8 @@
 
 Movement (PIR sensor) or a touch on the screen brings it to full brightness.
 After a while with no activity it dims, then switches the backlight off.
+At night, movement only brings it to a low brightness, fading up gently, so it
+doesn't glare in a dark room; a touch then gives full brightness until it dims.
 """
 import glob
 import select
@@ -18,14 +20,45 @@ BRIGHT_PERCENT = 100     # brightness when someone is around
 DIM_PERCENT = 10         # brightness after DIM_AFTER seconds of no activity
 DIM_AFTER = 5 * 60       # seconds
 OFF_AFTER = 15 * 60      # seconds; 0 = never switch fully off
+NIGHT_FROM = "22:00"     # night hours, by the Pi's clock; the same time twice = no night
+NIGHT_UNTIL = "06:30"
+NIGHT_PERCENT = 15       # brightness at night when movement wakes it; a touch gives BRIGHT_PERCENT
 # ---------------------------------------------------------------------------
 
 last_activity = time.monotonic()
+last_touch = float("-inf")
 
 
 def activity():
     global last_activity
     last_activity = time.monotonic()
+
+
+def touch():
+    global last_activity, last_touch
+    now = time.monotonic()
+    last_activity = now
+    last_touch = now
+
+
+def minutes(hhmm):
+    """'22:00' -> 1320 (minutes after midnight)."""
+    try:
+        h, m = hhmm.split(":")
+        h, m = int(h), int(m)
+        if 0 <= h < 24 and 0 <= m < 60:
+            return h * 60 + m
+    except ValueError:
+        pass
+    raise SystemExit(f"Night hours must look like 22:00, not {hhmm!r}")
+
+
+def is_night(start, end):
+    t = time.localtime()
+    now = t.tm_hour * 60 + t.tm_min
+    if start <= end:
+        return start <= now < end
+    return now >= start or now < end      # night past midnight, e.g. 22:00-06:30
 
 
 class Backlight:
@@ -89,27 +122,36 @@ def watch_touch():
                 ready, _, _ = select.select(fds, [], [])
                 for fd in ready:
                     for _ in fds[fd].read():
-                        activity()
+                        touch()
         except OSError:
             time.sleep(1)            # device went away; look for it again
 
 
 def main():
+    night_from, night_until = minutes(NIGHT_FROM), minutes(NIGHT_UNTIL)
     backlight = Backlight()
     pir = MotionSensor(PIR_GPIO)
     pir.when_motion = activity
     threading.Thread(target=watch_touch, daemon=True).start()
+    dimmed_at = float("-inf")    # a touch after this gives full brightness at night too
 
     while True:
         if pir.motion_detected:
             activity()
-        idle = time.monotonic() - last_activity
+        now = time.monotonic()
+        idle = now - last_activity
+        night = is_night(night_from, night_until)
         if idle < DIM_AFTER:
-            backlight.fade_to(BRIGHT_PERCENT, 0.3)    # wake quickly
-        elif OFF_AFTER and idle >= OFF_AFTER:
-            backlight.fade_to(0, 2)
+            if night and last_touch <= dimmed_at:
+                backlight.fade_to(NIGHT_PERCENT, 1.5)  # wake gently at night
+            else:
+                backlight.fade_to(BRIGHT_PERCENT, 0.3) # wake quickly
         else:
-            backlight.fade_to(DIM_PERCENT, 2)         # dim gently
+            dimmed_at = now
+            if OFF_AFTER and idle >= OFF_AFTER:
+                backlight.fade_to(0, 2)
+            else:                                      # dim gently, never above the night level
+                backlight.fade_to(min(DIM_PERCENT, NIGHT_PERCENT) if night else DIM_PERCENT, 2)
         time.sleep(0.5)
 
 
