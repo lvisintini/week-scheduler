@@ -47,7 +47,7 @@ sudo npx playwright install-deps  # once, on WSL or a fresh Linux machine: syste
 npm run test:e2e            # about 280 real-browser tests (Chromium + a phone profile), about a minute
 npm run lint                # ESLint on js/ and the tests
 npm run shots               # take the pictures of How to use again (img/help/), after a change they show
-ALL_BROWSERS=1 npm run test:e2e   # also Firefox and WebKit (the nightly CI job does this)
+ALL_BROWSERS=1 npm run test:e2e   # also Firefox and WebKit (as the CI run started by hand does)
 ```
 
-Every requirement in `docs/requirements/` has an ID such as `R-REP-06`; each test group starts with the ID of the requirement it checks, so the console reads like a specification. `tests/requirements.test.js` fails if a requirement has no test. See the Testing section of `CLAUDE.md` and `docs/testing.md` for how the tests are organised and how to add one. GitHub Actions (`.github/workflows/tests.yml`) runs lint and the fast tests on every push, the Chromium browser tests on every push, and all browsers nightly.
+Every requirement in `docs/requirements/` has an ID such as `R-REP-06`; each test group starts with the ID of the requirement it checks, so the console reads like a specification. `tests/requirements.test.js` fails if a requirement has no test. See the Testing section of `CLAUDE.md` and `docs/testing.md` for how the tests are organised and how to add one. GitHub Actions (`.github/workflows/tests.yml`) runs lint, the fast tests and the Chromium browser tests on every push to `main`; all browsers only when started by hand (Actions → tests → *Run workflow*).

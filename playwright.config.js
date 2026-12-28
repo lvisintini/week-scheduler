@@ -1,5 +1,5 @@
 // Real-browser tests. `npx playwright install` once, then `npm run test:e2e`.
-// Set ALL_BROWSERS=1 to add Firefox and WebKit (nightly CI does). CHROMIUM_PATH lets you use an existing Chromium.
+// Set ALL_BROWSERS=1 to add Firefox and WebKit (the CI run started by hand does). CHROMIUM_PATH lets you use an existing Chromium.
 import { defineConfig, devices } from '@playwright/test';
 
 const custom = process.env.CHROMIUM_PATH;

@@ -1,12 +1,11 @@
 name: tests
 on:
   push:
-  pull_request:
-  schedule:
-    - cron: '17 3 * * *'   # nightly: every browser
+    branches: [main]         # only pushes to main
+  workflow_dispatch:         # by hand from the Actions tab: also runs Firefox and WebKit
 
 jobs:
-  fast:                      # lint + 789 jsdom tests (about 2 minutes) on every push
+  fast:                      # lint + jsdom tests (about 2 minutes) on every push to main
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -16,7 +15,7 @@ jobs:
       - run: npm run lint
       - run: npm test
 
-  browser-chromium:          # real-browser tests (Chromium + phone emulation) on every push
+  browser-chromium:          # real-browser tests (Chromium + phone emulation) on every push to main
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -29,8 +28,8 @@ jobs:
         if: failure()
         with: { name: playwright-traces, path: test-results/ }
 
-  browser-all:               # nightly only: Firefox and WebKit as well
-    if: github.event_name == 'schedule'
+  browser-all:               # only when run by hand: Firefox and WebKit as well
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
