@@ -6,6 +6,7 @@ const settingsData = async page => { await page.evaluate(() => openSettings()); 
 async function protect(page) {
   await openApp(page); await seed(page, blank({ people: [person({ name: 'Granny Rose' })], events: [ev({ title: 'Doctor visit', desc: 'door code 4711' })] }));
   await page.evaluate(() => saveMem('all')); await settingsData(page); await page.locator('#xDlg button', { hasText: 'Passphrase…' }).click();
+  await expect(page.locator('#xDlg .pwl input')).toHaveCount(2);   // all() doesn't wait for the fields
   const [p1, p2] = await page.locator('#xDlg .pwl input').all(); await p1.fill(PASS); await p2.fill(PASS); await page.locator('#xDlg button', { hasText: 'Protect' }).click();
   await expect(page.locator('#toast')).toHaveText('Browser memory is now protected');
 }

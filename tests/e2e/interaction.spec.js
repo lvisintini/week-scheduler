@@ -86,7 +86,8 @@ test.describe('R-SEL-01 Clicking where events overlap, with a real mouse', () =>
     await page.locator('.omenu .oi', { hasText: 'B' }).click(); expect(await page.inputValue('#fT')).toBe('B');
   });
   test('Escape closes the list without opening anything', async ({ page }) => {
-    await seed(page, overlapping()); const p = await pt(page, 0, 690); await page.mouse.click(p.x, p.y); await page.keyboard.press('Escape');
+    await seed(page, overlapping()); const p = await pt(page, 0, 690); await page.mouse.click(p.x, p.y);
+    await expect(page.locator('.omenu')).toBeVisible(); await page.keyboard.press('Escape');   // wait for the list, or Escape can arrive before it opens
     await expect(page.locator('.omenu')).toHaveCount(0); await expect(page.locator('#dlg')).toBeHidden();
   });
 });
