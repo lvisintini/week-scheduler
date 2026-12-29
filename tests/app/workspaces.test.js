@@ -70,12 +70,14 @@ describe('R-DATA-01 Workspaces: independent data sets in one browser', () => {
   it('the only workspace cannot be deleted', () => {
     const a = fresh(); a.ev('deleteWorkspace()'); expect(names(a)).toEqual(['Workspace']); expect(a.toast()).toContain("You can't delete the only workspace");
   });
-  it('workspaces with unsaved changes are marked with a bullet in the switcher, the menu and the title', () => {
+  it('workspaces with unsaved changes are marked in the switcher, the menu and on Save, which also counts the other workspaces', () => {
     const a = twoWs(); a.ev('state.S.schedules[0].name="edited"'); a.ev('render()');
-    expect(a.q('.wsbtn .wsn').textContent).toContain('•'); expect(a.q('.ttl').textContent).toContain('•'); openMenu(a); expect(menu(a)[0]).toContain('•');
+    expect(a.q('.wsbtn .udot.on')).not.toBeNull(); expect(a.q('.wsbtn').title).toContain('unsaved changes'); expect(a.q('#saveB .udot.on')).not.toBeNull(); openMenu(a); expect(menu(a)[0]).toContain('•');
+    a.ev('saveMem("all");state.WS.find(w=>w.id!==state.curId).data.schedules[0].name="other";renderSide()');
+    expect(a.q('.wsbtn .udot.on')).toBeNull(); expect(a.q('#saveB .udot.on')).not.toBeNull();
   });
   it('a workspace is no longer marked after it has been saved', () => {
-    const a = fresh(); a.ev('state.S.schedules[0].name="edited";saveMem("current")'); expect(a.ev('anyDirty()')).toBe(false); expect(a.q('.ttl').textContent).not.toContain('•');
+    const a = fresh(); a.ev('state.S.schedules[0].name="edited";saveMem("current")'); expect(a.ev('anyDirty()')).toBe(false); expect(a.q('#saveB .udot')).toBeNull(); expect(a.q('.wsbtn .udot.on')).toBeNull();
   });
 });
 

@@ -29,8 +29,9 @@ describe('R-UI-02 Sidebar layout, top to bottom', () => {
     const top = fresh().q('.sbtop'); expect([...top.children].map(c => c.tagName.toLowerCase() + (c.className.includes('lvr') ? ':lvr' : c.className.includes('lvnow') ? ':lvnow' : c.className.includes('lvfs') ? ':lvfs' : c.title ? ':' + c.title : ''))).toEqual(['img', 'span', 'button:Help', 'button:Settings', 'button:Collapse sidebar', 'button:lvr', 'button:lvnow', 'button:lvfs']);
     expect(top.querySelector('.ttl').textContent).toBe('Weekly Schedules');
   });
-  it('a bullet appears after the title while anything is unsaved', () => {
-    const a = fresh(); a.ev('state.S.schedules[0].name="x";render()'); expect(a.q('.ttl').textContent).toBe('Weekly Schedules •');
+  it('a dot appears on Save, never in the title, while anything is unsaved', () => {
+    const a = fresh(); expect(a.q('#saveB .udot')).toBeNull(); expect(a.q('#saveB').title).not.toContain('unsaved changes');
+    a.ev('state.S.schedules[0].name="x";render()'); expect(a.q('#saveB .udot.on')).not.toBeNull(); expect(a.q('#saveB').title).toContain('unsaved changes'); expect(a.q('.ttl').textContent).toBe('Weekly Schedules');
   });
   it('then the workspace switcher, the Events | Phases switch, the seven toolbar buttons (each with a tooltip), and the sections', () => {
     const a = fresh(); expect(before(a, '.wsbtn', '.seg')).toBe(true); expect(before(a, '.seg', '.tbar')).toBe(true); expect(before(a, '.tbar', '#sbin .sec')).toBe(true);

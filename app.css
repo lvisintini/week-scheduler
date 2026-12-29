@@ -44,6 +44,8 @@ aside h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(
 .sch .ic{flex-shrink:0}.sch .extb{color:var(--mut);margin:0}
 .subh{display:flex;align-items:center;gap:6px;margin:6px 0 2px;padding-left:2px}.subh .shbtn{letter-spacing:.04em;font-size:11px}.subh small{font-size:11px;font-weight:400;text-transform:none;letter-spacing:0}
 .tbar{display:flex;gap:6px;margin-bottom:4px}.tbar button{flex:1;padding:7px 0;display:flex;justify-content:center;align-items:center}.tbar svg{width:17px;height:17px}
+/* unsaved changes (R-UI-02): a dot on Save (any workspace) and on the workspace button (this one); neither moves anything */
+.udot{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:0 0 auto;visibility:hidden}.udot.on{visibility:visible}#saveB{position:relative}#saveB .udot{position:absolute;top:3px;right:3px}
 .pbtn{width:100%;margin-bottom:8px;padding:8px}
 .sec{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
 .sech{display:flex;align-items:center;gap:6px;margin-bottom:8px}.sech .shbtn{flex:0 1 auto;min-width:0}.sech>.tip+button{margin-left:auto}   /* the ⓘ right after the title; the section's own button at the right end */

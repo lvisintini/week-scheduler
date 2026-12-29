@@ -883,3 +883,17 @@ test.describe('R-UI-18 Settings → Layout forces the phone view or the computer
     await page.setViewportSize({ width: 390, height: 844 }); await expect.poll(async () => (await look(page)).phv).toBe(true);
   });
 });
+
+test.describe('R-UI-02 The unsaved dots, as drawn by a real browser', () => {
+  for (const lang of ['en', 'es']) test(`an unsaved change moves nothing in the sidebar, and a long workspace name does not hide its dot (${lang})`, async ({ page }) => {
+    await openApp(page); await page.evaluate(l => setLang(l), lang); await expect(page.locator('.sbtop .ttl')).toHaveText(lang === 'es' ? 'Horarios semanales' : 'Weekly Schedules');
+    await page.evaluate(() => { cw().name = 'A workspace with a very long name that never fits in the sidebar'; saveMem('all'); renderSide(); });
+    const look = () => page.evaluate(() => ['.sbtop', '.sbtop .ttl', '.wsbtn', '.wsbtn .wsn', '.wsbtn .udot', '#saveB', '#saveB svg', '#sbin .sec'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [q, r.x, r.y, r.width, r.height]; }));
+    const before = await look(); await expect(page.locator('.udot.on')).toHaveCount(0);
+    await page.evaluate(() => { state.S.schedules[0].name = 'edited'; renderSide(); });
+    expect(await look()).toEqual(before); await expect(page.locator('.wsbtn .udot')).toBeVisible(); await expect(page.locator('#saveB .udot')).toBeVisible();
+    const name = await boxOf(page.locator('.wsbtn .wsn')), dot = await boxOf(page.locator('.wsbtn .udot')), btn = await boxOf(page.locator('.wsbtn'));
+    expect(dot.x).toBeGreaterThanOrEqual(name.x + name.width); expect(dot.x + dot.width).toBeLessThan(btn.x + btn.width);
+    if (process.env.SHOT) await page.locator('aside').screenshot({ path: `${process.env.SHOT}/side-${lang}.png` });
+  });
+});

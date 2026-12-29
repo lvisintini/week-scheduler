@@ -94,7 +94,7 @@ export function renderSide(){
   const sb=$('sbin'),st=sb.scrollTop;sb.innerHTML='';
   const top=el('div','sbtop',sb);
   const fav=el('img','fav',top);fav.src=FAV;fav.alt='';
-  const ttl=el('span','ttl',top);ttl.textContent=L('appTitle')+(anyDirty()?' •':'');if(anyDirty())ttl.title=L('unsaved');
+  const ttl=el('span','ttl',top);ttl.textContent=L('appTitle');
   const hb=el('button','eye help',top);hb.innerHTML=ICON_HELP;hb.title=L('helpTip');hb.onclick=openHelp;
   const gb=el('button','eye gear',top);gb.innerHTML=ICON_GEAR;gb.title=L('settings');gb.onclick=openSettings;
   const cl=el('button','eye xpand',top);cl.innerHTML=state.prefs.collapsed?ICON_CR:ICON_CL;cl.title=L(state.prefs.collapsed?'expandTip':'collapseTip');
@@ -103,17 +103,19 @@ export function renderSide(){
    const nb=el('button','eye lvnow',top);nb.id='lvF';nb.type='button';nb.innerHTML=ICON_NOW;nb.onclick=liveBack;
    const fb=el('button','eye lvfs',top);fb.id='lvFS';fb.type='button';fb.onclick=toggleFull;updLive()}   // full screen, above the stop button (R-GRID-15)   // a phone: Live View and its Now float (R-GRID-12)   // Live View one tap away on the collapsed rail (R-GRID-12)
   const body=el('div','sbbody',sb);
-  const wb=el('button','wsbtn',body);wb.innerHTML=`<span class="ic">${ICON_WS}</span><span class="wsn"></span><span class="chev">${ICON_CD}</span>`;
-  wb.querySelector('.wsn').textContent=cw().name+(isDirty()?' •':'');wb.title=L('wsMenuTip')+(state.S.desc?'\n'+state.S.desc:'')+'\n'+wsTimes(cw()).join('\n');wb.onclick=()=>wsMenu(wb);
+  const wb=el('button','wsbtn',body);wb.innerHTML=`<span class="ic">${ICON_WS}</span><span class="wsn"></span><i class="udot"></i><span class="chev">${ICON_CD}</span>`;
+  wb.querySelector('.wsn').textContent=cw().name;const wd=isDirty();if(wd){const d=wb.querySelector('.udot');d.classList.add('on');d.setAttribute('role','img');d.setAttribute('aria-label',L('unsaved'))}   // its room is always kept (R-UI-02)
+  wb.title=L('wsMenuTip')+(state.S.desc?'\n'+state.S.desc:'')+'\n'+wsTimes(cw()).join('\n')+(wd?'\n• '+L('unsaved'):'');wb.onclick=()=>wsMenu(wb);
   if(state.S.color){wb.classList.add('wscol');wb.style.setProperty('--wsc',state.S.color)}   // the workspace's colour (R-DATA-10)
   const sg=el('div','seg',body);
   [['events','modeEv'],['phases','modePh']].forEach(([m,k])=>{const b=el('button',state.editMode===m?'on':'',sg);b.textContent=L(k);b.title=L('modeTip');
     b.onclick=()=>{if(state.editMode===m)return;state.editMode=m;state.selK=null;if(m==='phases'&&state.S.rhythms.length&&!vrhythm())state.S.rhythms[0].visible=true;render()}});
   const tb=el('div','tbar',body);
-  const tbtn=(icon,tip,fn,id,cls)=>{const b=el('button',cls||'',tb);b.innerHTML=icon;b.title=tip;b.setAttribute('aria-label',tip);b.onclick=fn;if(id)b.id=id};
+  const tbtn=(icon,tip,fn,id,cls)=>{const b=el('button',cls||'',tb);b.innerHTML=icon;b.title=tip;b.setAttribute('aria-label',tip);b.onclick=fn;if(id)b.id=id;return b};
   tbtn(ICON_PLUS,L(state.editMode==='phases'?'addPhT':'addEvT'),()=>openDlg(null),null,'p');
   tbtn(ICON_UNDO,L('undoTip'),undo,'undoB');tbtn(ICON_REDO,L('redoTip'),redo,'redoB');updUR();
-  tbtn(ICON_SAVE,L('saveTip'),()=>xdlg({title:L('saveTitle'),body:`<p>${esc(L('saveBody'))}</p>`,stack:true,buttons:[{label:L(state.memKey?'toMemP':'toMem'),cls:'p',fn:()=>saveTo('mem')},{label:L('toFile'),fn:()=>saveTo('file')},{label:L('toLink'),fn:()=>saveTo('link')},{label:L('toIcs'),fn:()=>saveTo('ics')},{label:L('cancel'),dismiss:true}]}));
+  const ad=anyDirty(),sv=tbtn(ICON_SAVE,L('saveTip')+(ad?'\n• '+L('unsaved'):''),()=>xdlg({title:L('saveTitle'),body:`<p>${esc(L('saveBody'))}</p>`,stack:true,buttons:[{label:L(state.memKey?'toMemP':'toMem'),cls:'p',fn:()=>saveTo('mem')},{label:L('toFile'),fn:()=>saveTo('file')},{label:L('toLink'),fn:()=>saveTo('link')},{label:L('toIcs'),fn:()=>saveTo('ics')},{label:L('cancel'),dismiss:true}]}));
+  sv.id='saveB';if(ad)el('i','udot on',sv);   // any workspace, not only this one (R-UI-02)
   tbtn(ICON_FOLDER,L('loadTip'),()=>xdlg({title:L('loadTitle'),body:`<p>${esc(L('loadBody'))}</p>`,stack:true,buttons:[{label:L(state.memKey?'toMemP':'toMem'),cls:'p',fn:loadMem},{label:L('toFile'),fn:()=>$('file').click()},{label:L('cancel'),dismiss:true}]}));
   tbtn(ICON_PRINT,L('printTip'),ev=>{const one=()=>state.focusD!=null?printDay(state.focusD):printSchedule();   // prints what is on screen
     if(cyc()<2)return one();rowMenu(ev.currentTarget,(m,mi)=>{mi(ICON_PRINT,state.allWk?L('prView'):L('prThis',{n:state.curWk}),one);mi(ICON_PRINT,L('prAll'),printAll)})});   // with a cycle: this week or every week (R-CYC-12)
