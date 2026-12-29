@@ -300,3 +300,71 @@ describe('R-DATA-04 Copying people to another workspace', () => {
     const b = fresh(); setData(b, blank({ people: [person()] })); b.ev('openPeopleCopy(state.S.people[0])'); expect(b.toast()).toContain('Create a second workspace first');
   });
 });
+
+describe('R-DATA-13 Each workspace knows when it was changed and saved, and an import says which copy is the latest', () => {
+  const T1 = '2026-12-01T10:00:00.000Z', T2 = '2026-12-02T10:00:00.000Z', T3 = '2026-12-03T10:00:00.000Z';
+  const here = (changed, savedAt) => { const a = alphaBeta(); a.ev(`state.S.changed=${JSON.stringify(changed)};${savedAt ? `state.prefs.savedAt.a1=${JSON.stringify(savedAt)}` : ''}`); return a; };
+  const file = (changed, o = {}) => ({ ...workspace({ id: 'a1', name: 'Alpha' }), version: 17, saved: T3, ...(changed ? { changed } : {}), ...o });
+  const box = a => (a.q('#xDlg .impcmp') || { textContent: '' }).textContent;
+  const NEW = 'The incoming copy is newer.', OLD = 'The copy here is newer.', UNK = 'It is not possible to tell', LOSE = 'replacing it loses them', LACK = 'The incoming copy also has changes';
+  it('says that the incoming copy is newer, with both change times and when the file was made', async () => {
+    const a = here(T1, { base: T1 }); await importFile(a, file(T2)); expect(box(a)).toContain(NEW); expect(box(a)).not.toContain(LOSE);
+    [T1, T2, T3].forEach(t => expect(box(a)).toContain(a.ev(`whenT('${t}')`))); expect(box(a)).toContain('This file: last changed'); expect(radios(a).find(r => r.checked).value).toBe('new');
+  });
+  it('says that the copy here is newer when the file is an older copy of it', async () => {
+    const a = here(T2, { base: T1 }); await importFile(a, file(T1)); expect(box(a)).toContain(OLD); expect(box(a)).not.toContain(LACK);
+  });
+  it('warns when both copies were changed since they parted, whichever is newer', async () => {
+    const a = here(T2, { base: T1 }); await importFile(a, file(T3)); expect(box(a)).toContain(NEW); expect(box(a)).toContain(LOSE);
+    const b = here(T3, { base: T1 }); await importFile(b, file(T2)); expect(box(b)).toContain(OLD); expect(box(b)).toContain(LACK);
+  });
+  it('says that the content is the same whatever the times say, even with the keys in another order', async () => {
+    const a = here(T1); const f = a.ev('JSON.parse(JSON.stringify(buildFile()))'); f.changed = T3; f.schedules = f.schedules.map(s => Object.fromEntries(Object.entries(s).reverse()));
+    await importFile(a, f); expect(box(a)).toContain('Both copies have the same content.');
+  });
+  it('cannot tell when a copy has no time, such as a file from an older version, and invents none', async () => {
+    const a = here(T1); await importFile(a, workspace({ id: 'a1', name: 'Alpha' })); expect(box(a)).toContain(UNK); expect(box(a)).toContain('This file: last changed not recorded');
+  });
+  it('compares nothing when the workspace of the file is not here, even one with the same name', async () => {
+    const a = here(T1); await importFile(a, file(T2, { id: 'zzz' })); expect(a.dlgTitle()).toBe('Import'); expect(a.q('#xDlg .impcmp')).toBeNull();
+  });
+  it('the confirmation of a replacement repeats the comparison, as a warning when the copy here is newer', async () => {
+    for (const [mine, theirs, warn] of [[T2, T1, true], [T1, T2, false]]) {
+      const a = here(mine, { base: T1 }); await importFile(a, file(theirs)); choose(a, 'replace'); await a.sleep(10); a.click('Continue'); await a.sleep(10);
+      expect(a.dlgTitle()).toBe('Replace workspace?'); expect(box(a)).toContain(warn ? OLD : NEW); expect(a.q('#xDlg .impcmp').classList.contains('plainwarn')).toBe(warn);
+    }
+  });
+  it('replacing takes the time of the file, undo brings back the earlier one, and the file time is when the file was made', async () => {
+    const a = here(T1, { base: T1, mem: T1 }); await importFile(a, file(T2)); choose(a, 'replace'); await a.sleep(10); a.click('Continue'); await a.sleep(10); a.click('Replace');
+    expect(a.ev('state.S.changed')).toBe(T2); expect(a.ev('state.prefs.savedAt.a1')).toEqual({ base: T2, mem: T1, file: T3 }); a.ev('undo()'); expect(a.ev('state.S.changed')).toBe(T1);
+  });
+  it('a data change sets the time, undo and redo carry it, and view changes leave it alone', () => {
+    const a = here(T1); a.ev('state.S.schedules[0].visible=false;state.S.phaseOpacity=.5;render()'); expect(a.ev('state.S.changed')).toBe(T1);
+    a.ev("hist();state.S.schedules[0].name='x';render()"); const t = a.ev('state.S.changed'); expect(t > T1).toBe(true); a.ev('undo()'); expect(a.ev('state.S.changed')).toBe(T1); a.ev('redo()'); expect(a.ev('state.S.changed')).toBe(t);
+    a.ev('pushUndoWs(state.WS[1])'); expect(a.ev('state.WS[1].data.changed') > T1).toBe(true);
+  });
+  it('the time of the last change is not itself an unsaved change', () => {
+    const a = here(T1); a.ev('cw().lb=keyOf(state.S)'); a.ev(`state.S.changed='${T2}'`); expect(a.ev('isDirty()')).toBe(false);
+  });
+  it('saving to the browser and to a file note their times in this browser, which a reload keeps', async () => {
+    const a = here(T1); a.ev("saveMem('all')"); expect(a.ev('state.prefs.savedAt.a1.mem')).toMatch(/^\d{4}-.*Z$/); expect(a.ev('state.prefs.savedAt.a1.file')).toBeUndefined(); expect(a.ev('state.prefs.savedAt.b1.mem')).toBeTruthy();
+    await a.ev('saveFile(null,false)'); const f = JSON.parse(a.w.__file); expect(f.changed).toBe(T1); expect(a.ev('state.prefs.savedAt.a1')).toMatchObject({ file: f.saved, base: T1 });
+    const b = fresh({ storage: a.storage() }); expect(b.ev('state.S.changed')).toBe(T1); expect(b.ev('state.prefs.savedAt.a1')).toEqual(a.ev('state.prefs.savedAt.a1'));
+  });
+  it('a partial or anonymised copy carries no times and does not count as saved to a file', async () => {
+    const a = here(T1); await a.ev('saveFile(null,true)'); const f = JSON.parse(a.w.__file); expect(f).not.toHaveProperty('changed'); expect(f).not.toHaveProperty('saved'); expect(a.ev('state.prefs.savedAt.a1')).toBeUndefined();
+    const p = a.ev('partOf(buildFile(),{sch:new Set(state.S.schedules.map(s=>s.id)),rh:new Set(),ppl:new Set()})'); expect(p).not.toHaveProperty('changed'); expect(p).not.toHaveProperty('saved');
+  });
+  it('the workspace button and the Workspaces dialog show the three times, or that they are not recorded', async () => {
+    const a = here(T1, { mem: T2 }); a.ev('renderSide()'); const tip = a.q('.wsbtn').title; expect(tip).toContain('Last changed: ' + a.ev(`whenT('${T1}')`)); expect(tip).toContain('Last saved in this browser: ' + a.ev(`whenT('${T2}')`)); expect(tip).toContain('Last saved to a file: not recorded');
+    a.ev('openWorkspaces()'); expect(a.qa('#xDlg .wsr .wstm').map(x => x.textContent.includes('Last changed: not recorded'))).toEqual([false, true]);
+  });
+  it('the times follow the language and the 12-hour clock of the settings', () => {
+    const a = here(T1); a.ev('state.prefs.clock12=true'); expect(a.ev(`whenT('${T1}')`)).toMatch(/[AP]M/i); a.ev("state.prefs.clock12=false;setLang('es')"); expect(a.ev(`whenT('${T1}')`)).toMatch(/dic/); expect(a.ev('wsTimes(cw())[0]')).toMatch(/^Último cambio: /);
+  });
+  it('invalid times in a file or in the settings are dropped, and deleting a workspace or clearing memory forgets its times', () => {
+    const a = here(T1, { mem: T1 }); for (const x of ['yesterday', 5, '2026-99-99T10:00:00Z', '<b>', null]) { expect(a.ev(`isoT(${JSON.stringify(x)})`)).toBe(''); expect(a.ev(`parseWorkspace(${JSON.stringify(file(x, { saved: x }))})`)).toMatchObject({ saved: '' }); expect(a.ev(`parseWorkspace(${JSON.stringify(file(x))}).data`)).not.toHaveProperty('changed'); }
+    const b = fresh({ storage: { 'weekly-schedules-prefs': JSON.stringify({ savedAt: { a1: { mem: T1, file: 'x', other: T1 }, b1: 7 } }) } }); expect(b.ev('JSON.stringify(state.prefs.savedAt)')).toBe(JSON.stringify({ a1: { mem: T1 } }));
+    a.ev('deleteWorkspace()'); expect(a.ev('state.prefs.savedAt.a1')).toBeUndefined(); a.ev("saveMem('all');clearMem()"); expect(a.ev('Object.keys(state.prefs.savedAt)')).toEqual([]);
+  });
+});

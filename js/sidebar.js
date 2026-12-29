@@ -2,7 +2,7 @@
 import {state} from './state.js';
 import {DAY2,DAYS,L} from './i18n.js';
 import {$,FAV,ICON_AGENDA,ICON_CAL,ICON_CD,ICON_CHECK,ICON_CL,ICON_CR,ICON_EXT,ICON_EYE,ICON_EYE_OFF,ICON_FOLDER,ICON_GEAR,ICON_GRIP,ICON_HELP,ICON_LOCK,ICON_MORE,ICON_NOW,ICON_OPAC,ICON_PLUS,ICON_RESET,ICON_PRINT,ICON_REDO,ICON_RHYTHM,ICON_SAVE,ICON_STATS,ICON_UNDO,ICON_UNLOCK,ICON_USER,ICON_WS,PAL,TICONS,el,esc,iconName,iconPicker,pickColor,tIcon,uid} from './basics.js';
-import {anyDirty,cw,hist,isDirty,openPeopleCopy,openTransfer,redo,saveTo,undo,updUR,wkCol,wkLabel,wsMenu} from './data.js';
+import {anyDirty,cw,hist,isDirty,openPeopleCopy,openTransfer,redo,saveTo,undo,updUR,wkCol,wkLabel,wsMenu,wsTimes} from './data.js';
 import {loadMem} from './share.js';
 import {DAYS0,FH,FWK,HRS0,RH,WK,applyPrefs,cyc,daysOf,descOn,fmtLen,hourLabel,hrsOf,liveBack,openHelp,openSettings,ourPeople,phone,savePrefs,setLive,toggleFull,updLive,vrhythm,xdlg} from './model.js';
 import {dayPage,doPrint,metaLine,openRhythmAgenda,openStats,printDay} from './stats.js';
@@ -104,7 +104,7 @@ export function renderSide(){
    const fb=el('button','eye lvfs',top);fb.id='lvFS';fb.type='button';fb.onclick=toggleFull;updLive()}   // full screen, above the stop button (R-GRID-15)   // a phone: Live View and its Now float (R-GRID-12)   // Live View one tap away on the collapsed rail (R-GRID-12)
   const body=el('div','sbbody',sb);
   const wb=el('button','wsbtn',body);wb.innerHTML=`<span class="ic">${ICON_WS}</span><span class="wsn"></span><span class="chev">${ICON_CD}</span>`;
-  wb.querySelector('.wsn').textContent=cw().name+(isDirty()?' •':'');wb.title=L('wsMenuTip')+(state.S.desc?'\n'+state.S.desc:'');wb.onclick=()=>wsMenu(wb);
+  wb.querySelector('.wsn').textContent=cw().name+(isDirty()?' •':'');wb.title=L('wsMenuTip')+(state.S.desc?'\n'+state.S.desc:'')+'\n'+wsTimes(cw()).join('\n');wb.onclick=()=>wsMenu(wb);
   if(state.S.color){wb.classList.add('wscol');wb.style.setProperty('--wsc',state.S.color)}   // the workspace's colour (R-DATA-10)
   const sg=el('div','seg',body);
   [['events','modeEv'],['phases','modePh']].forEach(([m,k])=>{const b=el('button',state.editMode===m?'on':'',sg);b.textContent=L(k);b.title=L('modeTip');

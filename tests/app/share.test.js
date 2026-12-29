@@ -208,6 +208,11 @@ describe('R-SHARE-10 A kiosk address (#data=e1.<blob>&pw=<password>) opens witho
     expect(b.ev('state.S.events.map(e=>e.title).join()')).toBe('Doctor visit'); expect(stored(b).workspaces[0].events[0].title).toBe('Doctor visit');
     b.ev('undo()'); expect(b.ev('state.S.events[0].title')).toBe('Old event');
   });
+  it('R-DATA-13 an older file still replaces the workspace without asking, and its times are noted', async () => {
+    const a = fresh(); a.ev("state.S.changed='2026-12-01T10:00:00.000Z'"); const id = a.ev('cw().id'); const b = openApp({ url: kiosk(await makeLink(a)), storage: mine(id, { changed: '2027-01-01T10:00:00.000Z' }) });
+    await waitFor(() => b.toast() === 'Saved to browser memory'); expect(b.dlgOpen()).toBe(false); expect(b.ev('state.S.changed')).toBe('2026-12-01T10:00:00.000Z');
+    expect(b.ev('state.prefs.savedAt[state.curId]')).toMatchObject({ base: '2026-12-01T10:00:00.000Z', file: expect.stringMatching(/Z$/), mem: expect.stringMatching(/Z$/) });
+  });
   it('a workspace with the same id that is not the current one is replaced and switched to', async () => {
     const a = fresh(); const id = a.ev('cw().id');
     const st = { version: FMT, current: 'other', workspaces: [{ id: 'other', name: 'Other', ...blank() }, { id, name: 'Old copy', ...blank() }] };

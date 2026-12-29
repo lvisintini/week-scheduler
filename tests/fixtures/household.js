@@ -56,7 +56,7 @@ export const household = {
   ],
   phaseOpacity: 0.45,
   cycle: 2, pool: 3,
-  color: '#2fa66a', desc: 'Our home routine',
+  color: '#2fa66a', desc: 'Our home routine', changed: '2026-12-28T17:40:00.000Z',
   weekInfo: [{ name: 'At home', color: '#2fa66a' }, { name: "At Dad's", desc: 'From Friday school pickup to Sunday evening', color: '#8e4ec6' }, { name: 'Exams', color: '#e8912d' }],
 };
 
@@ -85,6 +85,7 @@ const ADDED = {
   15: ({ pool, ...h }) => ({ ...h, ...(h.weekInfo ? { weekInfo: h.weekInfo.slice(0, 2) } : {}), events: h.events.map(e => ({ ...e, slots: e.slots.filter(s => s.wk !== 3) })),
     phases: h.phases.map(p => p.weeks ? { ...p, weeks: p.weeks.filter(k => k !== 3) } : p) }),   // a staged week kept after the cycle (R-CYC-21)
   16: h => ({ ...h, events: h.events.map(({ locked, ...e }) => e) }),   // a single locked event (R-EVT-26)
+  17: ({ changed, ...h }) => h,   // the time of the last change (R-DATA-13)
 };
 export const householdAt = v => Object.keys(ADDED).map(Number).filter(n => n > v).reduce((h, n) => ADDED[n](h), household);
 
@@ -94,9 +95,10 @@ export const prefsSample = {
   secSch: true, secPpl: true, secTyp: true, secRh: true, secZoom: true, secExt: false,
   hlNoType: true, colBy: 't', secTools: true, lanesFix: true, hlOpen: true, openLv: 3, openMin: 60,
   lvAnchor: { 'ws-family': '2026-10-05' }, rowHP: 80, fitHP: true, colWP: 140, fitWP: false,
+  savedAt: { 'ws-family': { mem: '2026-12-28T17:45:00.000Z', file: '2026-12-28T17:50:00.000Z', base: '2026-12-28T17:40:00.000Z' } },
 };
 // Settings added to the sample after folder v<n> was written (they are back at their defaults in that folder and every older one).
-const PREFS_AFTER = [[8, ['hlNoType', 'colBy', 'secTools', 'lanesFix']], [9, ['lvAnchor', 'rowHP', 'fitHP']], [10, ['colWP', 'fitWP']], [16, ['hlOpen', 'openLv', 'openMin']]];   // Tools (R-UI-11, R-EVT-23); today's week per workspace (R-CYC-05); a phone's own row height (R-GRID-07); open time (R-UI-19)
+const PREFS_AFTER = [[8, ['hlNoType', 'colBy', 'secTools', 'lanesFix']], [9, ['lvAnchor', 'rowHP', 'fitHP']], [10, ['colWP', 'fitWP']], [16, ['hlOpen', 'openLv', 'openMin', 'savedAt']]];   // Tools (R-UI-11, R-EVT-23); today's week per workspace (R-CYC-05); a phone's own row height (R-GRID-07); open time (R-UI-19)
 // Settings retired after folder v<n> was written: that folder and every older one still hold them (no longer read, but kept in prefs).
 const PREFS_RETIRED = [[8, { side: false, sideFix: true }]];   // side by side can no longer be turned off (R-EVT-10/13)
 

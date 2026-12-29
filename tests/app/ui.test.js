@@ -43,7 +43,7 @@ describe('R-UI-02 Sidebar layout, top to bottom', () => {
     const a = fresh(); expect(a.toolbar('undo').title).toContain('Ctrl+Z'); expect(a.toolbar('redo').title).toContain('Ctrl+Y');
   });
   it('the Help button opens a "How to use" dialog with twenty-six tips, among them focusing on a day, open time (R-UI-19), nested activities, background events, live view, Away (R-EVT-24), the passphrase (R-DATA-11) and staged weeks (R-CYC-21)', () => {
-    const a = fresh(); a.q('.sbtop .help').click(); expect(a.dlgTitle()).toBe('How to use'); const tips = a.qa('#xDlg li').map(l => l.textContent); expect(tips).toHaveLength(26);
+    const a = fresh(); a.q('.sbtop .help').click(); expect(a.dlgTitle()).toBe('How to use'); const tips = a.qa('#xDlg li').map(l => l.textContent); expect(tips).toHaveLength(27);
     [/^Staged weeks: in Weeks in the cycle…/, /Save… → Calendar file \(export only\)/, /Passphrase… protects what this browser saves/, /Drawn as: Away/, /focus icon/, /Small tasks done along the way/, /In the background/, /Live View/, /Show open time/].forEach(re => expect(tips.some(t => re.test(t)), String(re)).toBe(true));
   });
 });
@@ -584,8 +584,8 @@ describe('R-UI-17 How to use: every tip in titled sections, a list of topics, an
     a.qa('#xDlg .hsec').forEach(s => expect(s.getAttribute('aria-labelledby')).toBe(s.querySelector('h4').id));
   });
   it('every tip, help1 to help26, appears exactly once', () => {
-    const a = help(); const tips = a.qa('#xDlg .hsec li').map(l => l.textContent); expect(tips).toHaveLength(26);
-    for (let i = 1; i <= 26; i++) expect(tips.filter(t => t === a.ev(`L('help${i}')`)), `help${i}`).toHaveLength(1);
+    const a = help(); const tips = a.qa('#xDlg .hsec li').map(l => l.textContent); expect(tips).toHaveLength(27);
+    for (let i = 1; i <= 27; i++) expect(tips.filter(t => t === a.ev(`L('help${i}')`)), `help${i}`).toHaveLength(1);
   });
   it('the new tips explain owners and stand-ins, a day\'s own With, and the three kinds of timing', () => {
     const a = help(); expect(a.ev("L('help24')")).toMatch(/owner.*standing in.*With/s); expect(a.ev("L('help25')")).toMatch(/Around these times.*Flexible start\/end.*solid parts/s);

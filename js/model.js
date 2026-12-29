@@ -3,7 +3,7 @@
 import {state} from './state.js';
 import {L} from './i18n.js';
 import {$,ICON_CAM,ICON_FULL,ICON_FULLX,ICON_STOP,SNAP,el,esc,normHex,pIcon,tyOf} from './basics.js';
-import {FMT,PKEY,wkLabel} from './data.js';
+import {FMT,PKEY,isoT,wkLabel} from './data.js';
 import {clearMem,lockNow,openPassphrase,restart} from './share.js';
 import {minAt,peekRows,render} from './grid.js';
 import {fillSel} from './dialog.js';
@@ -19,6 +19,7 @@ export function loadPrefs(){
   {const o=state.prefs.hours,m=Object.create(null);if(o&&typeof o==='object')Object.keys(o).slice(0,200).forEach(k=>{const v=o[k];if(k.length<=64&&Array.isArray(v)&&Number.isInteger(v[0])&&Number.isInteger(v[1])&&v[0]>=0&&v[0]<v[1]&&v[1]<=24)m[k]=[v[0],v[1]]});state.prefs.hours=m}   // the hours shown per workspace (R-GRID-02), like lvAnchor; showEarly is retired
   {const o=state.prefs.days,m=Object.create(null);if(o&&typeof o==='object')Object.keys(o).slice(0,200).forEach(k=>{const v=o[k];if(k.length<=64&&Array.isArray(v)&&Number.isInteger(v[0])&&Number.isInteger(v[1])&&v[0]>=0&&v[0]<=v[1]&&v[1]<=6)m[k]=[v[0],v[1]]});state.prefs.days=m}   // the days shown per workspace (R-GRID-13), like hours; hideWeekend is retired
   {const o=state.prefs.desc,m=Object.create(null);if(o&&typeof o==='object')Object.keys(o).slice(0,200).forEach(k=>{if(k.length<=64&&o[k]===true)m[k]=true});state.prefs.desc=m}   // Show descriptions, per workspace (R-EVT-25)
+  {const o=state.prefs.savedAt,m=Object.create(null);if(o&&typeof o==='object')Object.keys(o).slice(0,200).forEach(k=>{const v=o[k],n={};if(k.length<=64&&v&&typeof v==='object'){['mem','file','base'].forEach(x=>{if(isoT(v[x]))n[x]=isoT(v[x])});m[k]=n}});state.prefs.savedAt=m}   // the last saves per workspace (R-DATA-13)
   state.prefs.wsOrder=Array.isArray(state.prefs.wsOrder)?state.prefs.wsOrder.filter(x=>typeof x==='string'&&x.length<=64).slice(0,200):[];   // the order of the workspace menu (R-DATA-10)
   state.prefs.nowLine=state.prefs.nowLine!==false;state.prefs.hlNoType=state.prefs.hlNoType===true;state.prefs.hlOpen=state.prefs.hlOpen===true;if(![1,2,3].includes(state.prefs.openLv))state.prefs.openLv=1;if(![0,30,60,120].includes(state.prefs.openMin))state.prefs.openMin=0;state.prefs.lanesFix=state.prefs.lanesFix===true;if(state.prefs.colBy!=='t'&&state.prefs.colBy!=='p')state.prefs.colBy='';   // Tools (R-UI-11)
 }
@@ -512,7 +513,7 @@ export function openSettings(){
 // `npm run shots`: [name, alt text, width, height] as shown); the way into the Examples (R-DATA-12) at the top; a list of the sections to jump to
 export const HELP=[['hsEdit',[1,2,9,7],['edit','hiEdit',666,410]],['hsRep',[3,10,11],['rep','hiRep',900,401]],['hsOv',[6,4],['ov','hiOv',940,298]],['hsPpl',[24,15],['ppl','hiPpl',900,541]],
   ['hsFlex',[25],['flex','hiFlex',666,191]],['hsTy',[13,14],['ty','hiTy',1022,788]],['hsBg',[18,20,17],['bg','hiBg',666,144]],['hsLook',[16,5,19,26],['look','hiLook',260,467]],
-  ['hsRh',[12],['rh','hiRh',778,396]],['hsCyc',[8,23]],['hsSave',[21,22],['save','hiSave',460,284]]];
+  ['hsRh',[12],['rh','hiRh',778,396]],['hsCyc',[8,23]],['hsSave',[21,22,27],['save','hiSave',460,284]]];
 export function openHelp(){
   const body=el('div','howto'),top=el('div','hintro',body);el('p','',top).textContent=L('helpIntro');
   const ex=el('button','p',top);ex.type='button';ex.textContent=L('exOpen');ex.title=ex.__t=L('exOpenTip');ex.onclick=()=>{$('xDlg').close();setTimeout(openExamples,0)};

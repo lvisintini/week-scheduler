@@ -53,6 +53,7 @@ describe.each(versions)('R-DATA-08 Sample files of format version %i still load 
     const a = openApp(), plain = JSON.parse(read(v, 'workspace.json')), store = JSON.parse(read(v, 'store.json'));
     const dec = async t => JSON.parse(await a.ev(`unseal(unb64u(${JSON.stringify(t)}),${JSON.stringify(FIXTURE_PASSWORD)}).then(JSON.stringify)`));
     const enc = await dec(JSON.parse(read(v, 'encrypted.json')).data), link = await dec(read(v, 'link.txt').trim().split('#data=e1.')[1]);
+    [plain, enc, link].forEach(f => { if (v >= 17) expect(f.saved).toMatch(/Z$/); delete f.saved; });   // when each was made, moments apart (R-DATA-13); browser memory has none
     expect(enc).toEqual(plain); expect(link).toEqual(plain); const { version, ...rest } = plain; expect(version).toBe(v); expect(store.workspaces[0]).toEqual(rest); expect(store.version).toBe(v);
   });
 });
@@ -93,6 +94,7 @@ describe('R-DATA-08 The current format is frozen: changing it needs a new versio
   SHAPES[14] = SHAPES[13];   // 14: same keys; browser memory may be protected with a passphrase (R-DATA-11)
   SHAPES[15] = [...SHAPES[14], '.pool'].sort();   // 15: the staged weeks kept after the cycle (R-CYC-21)
   SHAPES[16] = [...SHAPES[15], '.events[].locked'].sort();   // 16: a single locked event (R-EVT-26)
+  SHAPES[17] = [...SHAPES[16], '.changed', '.saved'].sort();   // 17: the time of the last change, and when the file or link was made (R-DATA-13)
   const record = () => { const a = openApp(); a.ev(`(()=>{const d=parseData(${JSON.stringify(household)});state.S=d;const w=cw();w.data=d;w.id='ws-family';state.curId=w.id;w.name='Family week'})()`); return JSON.parse(a.ev('JSON.stringify(buildFile())')); };
   it('there is a folder of sample files for the current format version and for every earlier one', () => {
     expect(versions).toEqual(Array.from({ length: FMT }, (_, i) => i + 1));
@@ -104,7 +106,8 @@ describe('R-DATA-08 The current format is frozen: changing it needs a new versio
     expect(shape(JSON.parse(read(FMT, 'workspace.json')))).toEqual(SHAPES[FMT]);
   });
   it('the sample files of the current version are what this app writes today, byte for byte in content', () => {
-    expect(record()).toEqual(JSON.parse(read(FMT, 'workspace.json')));
+    const { saved: now, ...mine } = record(), { saved: then, ...file } = JSON.parse(read(FMT, 'workspace.json')); expect(mine).toEqual(file);
+    [now, then].forEach(t => expect(new Date(t).toISOString()).toBe(t));   // when each was made (R-DATA-13): the one thing that differs
   });
   it('there is an upgrade step for every older version and none beyond the current one', () => {
     const a = openApp(); expect(a.ev('Object.keys(MIG).map(Number).sort((x,y)=>x-y)')).toEqual(Array.from({ length: FMT - 1 }, (_, i) => i + 1));

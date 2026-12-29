@@ -2,7 +2,7 @@
 import {state} from './state.js';
 import {L} from './i18n.js';
 import {$,el,esc,uid} from './basics.js';
-import {FMT,WKEY,adoptWs,anyDirty,buildFile,cw,errKey,hist,initDefault,isDirty,isSealed,keyOf,loadStore,memGet,migrate,openImport,parseData,parseWorkspace,readStore,saveMem,takeWs,verOf,withStore,writeStore} from './data.js';
+import {FMT,WKEY,adoptWs,anyDirty,buildFile,cw,errKey,hist,initDefault,isDirty,isSealed,keyOf,loadStore,memGet,migrate,noteSaved,openImport,parseData,parseWorkspace,readStore,saveMem,takeWs,verOf,withStore,writeStore} from './data.js';
 import {fileDay,savePrefs,syncLayout,toast,xdlg} from './model.js';
 import {renderSide} from './sidebar.js';
 import {render} from './grid.js';
@@ -59,11 +59,11 @@ export async function unseal(blob,pw,k){
   if(data.length>2e6)throw new Error('big');
   return JSON.parse(new TextDecoder().decode(data));
 }
-const anonymised=f=>{const c=JSON.parse(JSON.stringify(f));c.people.forEach((q,i)=>{q.name=L('anonPerson')+' '+(i+1)});c.events.forEach(e=>{e.desc=''});c.phases.forEach(x=>{x.desc=''});(c.weekInfo||[]).forEach(w=>{delete w.desc});delete c.desc;return c};   // the workspace's description goes too, its colour stays (R-DATA-10)   // week names stay, like titles (R-CYC-17)
+const anonymised=f=>{const c=JSON.parse(JSON.stringify(f));c.people.forEach((q,i)=>{q.name=L('anonPerson')+' '+(i+1)});c.events.forEach(e=>{e.desc=''});c.phases.forEach(x=>{x.desc=''});(c.weekInfo||[]).forEach(w=>{delete w.desc});delete c.desc;delete c.changed;delete c.saved;return c};   // the workspace's description goes too, its colour stays (R-DATA-10)   // week names stay, like titles (R-CYC-17)
 // R-SHARE-08: only part of a workspace. inc = {sch, rh, ppl}: the schedules and rhythms to include and, when ppl is not empty, only the times those
 // people perform or are involved in. People and activity types: only those still used. A new id, so it never stands for the whole workspace.
 function partOf(f,inc){
-  const c=JSON.parse(JSON.stringify(f)),pin=p=>!inc.ppl.size||inc.ppl.has(p);c.id=uid();
+  const c=JSON.parse(JSON.stringify(f)),pin=p=>!inc.ppl.size||inc.ppl.has(p);c.id=uid();delete c.changed;delete c.saved;
   c.schedules=c.schedules.filter(s=>inc.sch.has(s.id));
   c.events=c.events.map(e=>{e.schedules=e.schedules.filter(id=>inc.sch.has(id));if(!e.schedules.length)return null;
     if(inc.ppl.size)e.slots=e.slots.filter(s=>pin(s.person)||(s.inv||e.involved).some(pin));return e.slots.length?e:null}).filter(Boolean);
@@ -186,9 +186,9 @@ async function openKiosk(blob,pw,clean){
   saveMem('current');
 }
 async function saveFile(pw,anon,inc){   // pw null = unencrypted (readable) file, chosen explicitly by the user; inc: only part of it (R-SHARE-08)
-  let text;try{const f=shareOf(inc,anon);text=pw==null?JSON.stringify(f,null,1):JSON.stringify({format:'weekly-schedules-encrypted',version:1,data:b64u(await seal(f,pw))})}catch(e){toast(L('shareFail'));return}
+  let text,f;try{f=shareOf(inc,anon);text=pw==null?JSON.stringify(f,null,1):JSON.stringify({format:'weekly-schedules-encrypted',version:1,data:b64u(await seal(f,pw))})}catch(e){toast(L('shareFail'));return}
   const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download='weekly-schedules-'+fileDay()+(pw==null?'':'-encrypted')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-  if(!anon&&!inc)cw().lf=keyOf(state.S);   // an anonymised or partial copy is not a backup of this workspace
+  if(!anon&&!inc){cw().lf=keyOf(state.S);noteSaved(f.id,{file:f.saved,base:f.changed})}   // an anonymised or partial copy is not a backup of this workspace
   toast(L('savedFile'));renderSide();
 }
 export function loadMem(){  // reverts the current workspace to its saved copy in browser memory
@@ -203,7 +203,7 @@ export function restart(){
   if(anyDirty()&&!confirm(L('confRestart')))return;
   return withStore(st=>{loadStore(st);state.selK=null;state.editMode='events';render();toast(L('restarted'))});
 }
-const eraseMem=()=>{try{localStorage.removeItem(WKEY)}catch(e){}state.memKey=null;state.prefs.lvAnchor=Object.create(null);state.prefs.icsLast=Object.create(null);state.prefs.hours=Object.create(null);state.prefs.days=Object.create(null);state.prefs.desc=Object.create(null);savePrefs()};
+const eraseMem=()=>{try{localStorage.removeItem(WKEY)}catch(e){}state.memKey=null;state.prefs.lvAnchor=Object.create(null);state.prefs.icsLast=Object.create(null);state.prefs.hours=Object.create(null);state.prefs.days=Object.create(null);state.prefs.desc=Object.create(null);state.prefs.savedAt=Object.create(null);savePrefs()};
 export function clearMem(){
   if(!confirm(L('confClear')))return;
   eraseMem();initDefault();state.selK=null;state.editMode='events';render();toast(L('clearedMem'));

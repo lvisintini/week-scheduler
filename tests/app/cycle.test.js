@@ -264,7 +264,7 @@ describe('R-CYC-05 Live View asks which week of the cycle today is in, once per 
   it('the answer is remembered in this browser as the Monday of a week 1, for this workspace only', () => {
     const a = fresh(data()); freeze(a, 2); start(a); answer(a, 2); a.ev("saveMem('all')");
     expect(anchors(a)).toEqual({ [a.ev('state.curId')]: '2026-10-05' });   // Wednesday 14 October is in week 2, so week 1 began on Monday 5 October
-    expect(a.storage()['weekly-schedules-workspaces']).not.toMatch(/2026|lvAnchor/); expect(JSON.stringify(a.ev('buildFile()'))).not.toMatch(/2026|lvAnchor/);
+    expect(a.storage()['weekly-schedules-workspaces']).not.toMatch(/2026-10-05|lvAnchor/); expect(JSON.stringify(a.ev('buildFile()'))).not.toMatch(/2026-10-05|lvAnchor/);
     expect(a.ev('anyDirty()')).toBe(false); expect(a.ev('state.undoSt.length')).toBe(0);
   });
   it('the week is asked only once: stopping and starting again does not ask', () => {

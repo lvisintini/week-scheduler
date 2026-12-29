@@ -26,11 +26,34 @@ export const anyDirty=()=>state.WS.some(wsDirty);
 function syncWs(){const w=cw();if(w){w.data=state.S;w.undo=state.undoSt;w.redo=state.redoSt}}
 export function newWs(name,data,saved){return {id:uid(),name,data,lb:null,lf:saved?keyOf(data):null,undo:[],redo:[]}}
 export function switchWs(id){if(id===state.curId||!state.WS.some(w=>w.id===id))return;syncWs();state.curId=id;const w=cw();state.S=w.data;state.undoSt=w.undo||[];state.redoSt=w.redo||[];state.selK=null;state.curWk=todayWk()||state.curWk;render();if(state.live)setTimeout(liveTick,0)}   // on today's week of that workspace, when known (R-CYC-05)
-export function pushUndoWs(w){if(w.id===state.curId){hist();return}w.undo=w.undo||[];w.undo.push(JSON.stringify(w.data));if(w.undo.length>100)w.undo.shift();w.redo=[]}
+export function pushUndoWs(w){if(w.id===state.curId){hist();return}w.undo=w.undo||[];w.undo.push(JSON.stringify(w.data));if(w.undo.length>100)w.undo.shift();w.redo=[];w.data.changed=nowT()}
 export const uniqueName=(base,names)=>{let n=base,i=2;while(names.includes(n))n=base+' ('+(i++)+')';return n};
 export function updUR(){const u=$('undoB'),r=$('redoB');if(u)u.disabled=!state.undoSt.length;if(r)r.disabled=!state.redoSt.length}
-export function pushUndo(str){state.undoSt.push(str);if(state.undoSt.length>100)state.undoSt.shift();state.redoSt=[];updUR()}
+export function pushUndo(str){state.undoSt.push(str);if(state.undoSt.length>100)state.undoSt.shift();state.redoSt=[];state.S.changed=nowT();updUR()}
 export const hist=()=>pushUndo(JSON.stringify(state.S));
+/* R-DATA-13: three times per workspace, ISO in UTC. The last change is data (S.changed: it travels, undo brings the old one back, keyOf ignores
+   it); the last saves are this browser's: prefs.savedAt[id] = {mem, file, base}, base = the change time of the copy last saved to a file or imported. */
+const nowT=()=>new Date().toISOString();
+export const isoT=x=>{const t=typeof x==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,9})?Z$/.test(x)?Date.parse(x):NaN;return isNaN(t)?'':new Date(t).toISOString()};
+export function noteSaved(id,o){const n={...state.prefs.savedAt[id],...o};Object.keys(n).forEach(k=>{if(!n[k])delete n[k]});state.prefs.savedAt[id]=n;savePrefs()}
+const noteImport=(id,w,source)=>noteSaved(id,{base:w.data.changed,...(source==='file'?{file:w.saved}:{})});
+export const whenT=t=>new Date(t).toLocaleString(state.lang,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:state.prefs.clock12?'h12':'h23'});
+const tmOr=t=>t?whenT(t):L('tmNone');
+export function wsTimes(w){const o=state.prefs.savedAt[w.id]||{};return [L('tmChg',{t:tmOr(wsData(w).changed)}),L('tmMem',{t:tmOr(o.mem)}),L('tmFile',{t:tmOr(o.file)})]}
+// which copy of a workspace is the latest: t = the one here, w = the incoming one. k: Same, New (the incoming one), Old or Unk; both = each has changes the other may lack
+function cmpWs(t,w){
+  if(keyOf(parseData(JSON.parse(JSON.stringify(pickData(wsData(t))))))===keyOf(w.data))return {k:'Same'};   // parsed again, so the order of the keys can't matter
+  const a=wsData(t).changed,b=w.data.changed,base=(state.prefs.savedAt[t.id]||{}).base;
+  if(!a||!b||a===b)return {k:'Unk'};
+  return b>a?{k:'New',both:!base||a>base}:{k:'Old',both:!!base&&b>base};
+}
+function cmpBox(body,t,w,source,conf){   // conf: in the confirmation of a replacement, where an older copy is a warning
+  const c=cmpWs(t,w),b=el('div','impcmp'+(conf&&(c.k==='Old'||c.both)?' plainwarn':''),body);
+  el('div','',b).textContent=L('cmpHere',{t:tmOr(wsData(t).changed)});
+  el('div','',b).textContent=L(source==='file'?'cmpFile':'cmpLink',{t:tmOr(w.data.changed)})+(w.saved?' '+L('cmpSaved',{t:whenT(w.saved)}):'');
+  el('b','',b).textContent=L({New:'cmpNew',Old:'cmpOld',Same:'cmpSame',Unk:'cmpUnk'}[c.k]);
+  if(c.both)el('div','',b).textContent=L(c.k==='New'?'cmpBothNew':'cmpBothOld');
+}
 function restoreState(str){
   const old=state.S;state.S=JSON.parse(str);
   state.S.schedules.forEach(s=>{const o=old.schedules.find(x=>x.id===s.id);if(o){s.visible=o.visible;s.opacity=o.opacity}});
@@ -44,7 +67,7 @@ export function redo(){if(!state.redoSt.length)return;state.selK=null;const x=st
 /* Data format (R-DATA-08): FMT is the version of a workspace record (files, links, each workspace in browser memory; the store wrapper
    carries the same number). Raise it on ANY change to what is stored, even an added field (an older app would drop it and then save),
    add MIG[FMT-1] and a folder of sample files under tests/fixtures/. Data newer than FMT is refused, never half-read (R-DATA-09). */
-export const FMT=16;
+export const FMT=17;
 const MIG={   // MIG[n](record): raw version-n record -> version n+1, plain JSON before parseData. Never delete one.
   1:j=>j,   // 2 added event.nest (R-NST-01); version-1 data has none
   2:j=>j,   // 3 added event.bg (R-EVT-19); version-2 data has none
@@ -73,6 +96,7 @@ const MIG={   // MIG[n](record): raw version-n record -> version n+1, plain JSON
   13:j=>j,   // 14 added browser memory protected with a passphrase (R-DATA-11); a workspace record is unchanged
   14:j=>j,   // 15 added pool, the staged weeks kept after the cycle (R-CYC-21); version-14 data has none
   15:j=>j,   // 16 added event.locked, a single locked event (R-EVT-26); version-15 data has none
+  16:j=>j,   // 17 added changed, the time of the last change, and saved, when a file or link was made (R-DATA-13); older data has no times, and none is invented
 };
 export const verOf=x=>x&&x.version!=null?+x.version:1;   // no version (hand-written files) = version 1
 export function migrate(j,v,to=FMT,steps=MIG){   // raw record of version v -> current version (to/steps: for tests only)
@@ -120,7 +144,7 @@ export function parseData(j,strict){
     phases:arr(j.phases).map(v=>({...item(v),rhythms:arr(v.rhythms).map(String),...(Array.isArray(v.weeks)?{weeks:v.weeks}:{}),slots:lim(v.slots,LIM.slots).map(x=>({...slot(x,1440,false),...(x.wk!=null?{wk:x.wk}:{})}))})).map(p=>normWk(p,pl)).filter(p=>p&&p.slots.length),   // phases have weeks like events (R-CYC-16)
     phaseOpacity:j.phaseOpacity==null?.3:clamp(+j.phaseOpacity||.3,.05,1),
     cycle:cyc,...(pl>cyc?{pool:pl}:{}),weekInfo:wiNorm(j.weekInfo,pl),
-    ...(normHex(j.color)?{color:normHex(j.color)}:{}),...(typeof j.desc==='string'&&j.desc.trim()?{desc:j.desc.trim().slice(0,300)}:{})   // the workspace's colour and description (R-DATA-10)
+    ...(isoT(j.changed)?{changed:isoT(j.changed)}:{}),...(normHex(j.color)?{color:normHex(j.color)}:{}),...(typeof j.desc==='string'&&j.desc.trim()?{desc:j.desc.trim().slice(0,300)}:{})   // the workspace's colour and description (R-DATA-10)
   };
 }
 function defaultRhythm(){
@@ -153,10 +177,10 @@ export function withStore(fn){
 }
 // the outer version is always this app's, so an older cached page refuses a protected store instead of saving over it (R-DATA-09)
 export const writeStore=st=>state.memKey?seal(st,null,state.memKey).then(b=>localStorage.setItem(WKEY,JSON.stringify({version:FMT,sealed:b64u(b)}))):localStorage.setItem(WKEY,JSON.stringify(st));
-const pickData=d=>{const wi=wiNorm(d.weekInfo,poolOf(d));return {...(d.color?{color:d.color}:{}),...(d.desc?{desc:d.desc}:{}),schedules:d.schedules,people:d.people,types:d.types,events:d.events,rhythms:d.rhythms,phases:d.phases,phaseOpacity:d.phaseOpacity,...(d.cycle>1?{cycle:d.cycle}:{}),...(poolOf(d)>(d.cycle||1)?{pool:poolOf(d)}:{}),...(wi.length?{weekInfo:wi}:{})}};
+const pickData=d=>{const wi=wiNorm(d.weekInfo,poolOf(d));return {...(d.changed?{changed:d.changed}:{}),...(d.color?{color:d.color}:{}),...(d.desc?{desc:d.desc}:{}),schedules:d.schedules,people:d.people,types:d.types,events:d.events,rhythms:d.rhythms,phases:d.phases,phaseOpacity:d.phaseOpacity,...(d.cycle>1?{cycle:d.cycle}:{}),...(poolOf(d)>(d.cycle||1)?{pool:poolOf(d)}:{}),...(wi.length?{weekInfo:wi}:{})}};
 const wsEntry=w=>({id:w.id,name:w.name,...pickData(wsData(w))});
-export function buildFile(){syncWs();const w=cw();return {version:FMT,id:w.id,name:w.name,...pickData(w.data)}}   // file / link = one workspace
-export const parseWorkspace=(j,fallbackName)=>{j=migrate(j,verOf(j));return {id:j.id?String(j.id):null,name:String(j.name||fallbackName||L('wsImported')).slice(0,200),data:parseData(j,true)}};
+export function buildFile(){syncWs();const w=cw();return {version:FMT,id:w.id,name:w.name,saved:nowT(),...pickData(w.data)}}   // file / link = one workspace
+export const parseWorkspace=(j,fallbackName)=>{j=migrate(j,verOf(j));return {id:j.id?String(j.id):null,name:String(j.name||fallbackName||L('wsImported')).slice(0,200),saved:isoT(j.saved),data:parseData(j,true)}};
 const memNewer=()=>{const st=readStore();return !!st&&verOf(st)>FMT};   // browser memory written by a newer app: never read or overwritten (R-DATA-09)
 export function loadStore(st=readStore()){  // fills WS from the plain store of browser memory; falls back to the default workspace
   try{
@@ -175,7 +199,7 @@ export function saveMem(scope){   // synchronous for plain browser memory; a pro
     if(scope==='all')st={version:FMT,current:state.curId,workspaces:state.WS.map(wsEntry)};
     else{const sv=verOf(st);st.workspaces=st.workspaces.map(x=>{const {version,...r}=migrate(x,sv);return r});st.version=FMT;   // the other stored workspaces move to the current format too
       const e=wsEntry(cw()),i=st.workspaces.findIndex(x=>x.id===e.id);if(i>=0)st.workspaces[i]=e;else st.workspaces.push(e);st.current=state.curId}
-    const ks=(scope==='all'?state.WS:[cw()]).map(w=>[w,keyOf(wsData(w))]),done=()=>{ks.forEach(([w,k])=>{w.lb=k});toast(L('savedMem'));renderSide()};   // what was saved, even if it changes meanwhile
+    const ks=(scope==='all'?state.WS:[cw()]).map(w=>[w,keyOf(wsData(w))]),done=()=>{ks.forEach(([w,k])=>{w.lb=k;noteSaved(w.id,{mem:nowT()})});toast(L('savedMem'));renderSide()};   // what was saved, even if it changes meanwhile
     const p=writeStore(st);if(p)return p.then(done,()=>toast(L('memFail')));done();
   }catch(e){toast(L('memFail'))}});
 }
@@ -201,7 +225,7 @@ function openWorkspaces(){
     const setSw=()=>{sw.style.background=x.color;sw.classList.toggle('none',!x.color);cl.disabled=!x.color;const t=L('wsMgCol',{n:x.name,c:x.color||L('cyNoCol')});sw.title=sw.__t=t;sw.setAttribute('aria-label',t);const u=L('wsMgClr',{n:x.name});cl.title=cl.__t=u;cl.setAttribute('aria-label',u)};
     sw.onclick=()=>pickColor(sw,x.color||PAL[k%PAL.length],c=>{x.color=c;setSw()});cl.onclick=()=>{x.color='';setSw()};setSw();
     const tx=(key,max,ph,lab)=>{const i=el('input','cy'+key,r);i.type='text';i.maxLength=max;i.value=x[key];i.placeholder=L(ph);i.setAttribute('aria-label',L(lab,{n:x.name}));i.oninput=()=>{x[key]=i.value}};
-    tx('name',200,'wsMgNamePh','wsMgName');tx('desc',300,'wsMgDescPh','wsMgDesc')})};
+    tx('name',200,'wsMgNamePh','wsMgName');tx('desc',300,'wsMgDescPh','wsMgDesc');el('small','wstm',r).textContent=wsTimes(x.w).join(' · ')})};
   draw();
   xdlg({title:L('wsMgTitle'),full:true,body,buttons:[{label:L('cyApply'),cls:'p',fn:()=>{
     rows.forEach(x=>{const w=x.w,nm=x.name.trim().slice(0,200)||w.name,d=x.desc.trim().slice(0,300);w.name=nm;
@@ -213,7 +237,7 @@ function duplicateWorkspace(){syncWs();const w=newWs(uniqueName(cw().name+L('wsC
 function deleteWorkspace(){
   if(state.WS.length<2){toast(L('wsLast'));return}
   if(!confirm(L('confWs',{n:cw().name})))return;
-  delete state.prefs.lvAnchor[state.curId];delete state.prefs.icsLast[state.curId];delete state.prefs.hours[state.curId];delete state.prefs.days[state.curId];delete state.prefs.desc[state.curId];savePrefs();const i=state.WS.indexOf(cw());state.WS.splice(i,1);const nx=state.WS[Math.min(i,state.WS.length-1)];state.curId=nx.id;state.S=nx.data;state.undoSt=nx.undo||[];state.redoSt=nx.redo||[];state.selK=null;render();
+  delete state.prefs.lvAnchor[state.curId];delete state.prefs.icsLast[state.curId];delete state.prefs.hours[state.curId];delete state.prefs.days[state.curId];delete state.prefs.desc[state.curId];delete state.prefs.savedAt[state.curId];savePrefs();const i=state.WS.indexOf(cw());state.WS.splice(i,1);const nx=state.WS[Math.min(i,state.WS.length-1)];state.curId=nx.id;state.S=nx.data;state.undoSt=nx.undo||[];state.redoSt=nx.redo||[];state.selK=null;render();
 }
 /* the cycle of weeks (R-CYC-01/10): its length is data. Lengthening keeps every-week events every week; going to a multiple can repeat the
    events of chosen weeks in the new weeks, so their rhythm stays (week 1 of 2 → weeks 1 and 3 of 4). Shrinking asks first (shrinkCycle). */
@@ -405,20 +429,20 @@ export function wsMenu(anchor){rowMenu(anchor,(m,mi)=>{
 const matchesOf=w=>{const out=[],byId=w.id&&state.WS.find(x=>x.id===w.id);if(byId)out.push(byId);state.WS.forEach(x=>{if(x.name.toLowerCase()===w.name.toLowerCase()&&!out.includes(x))out.push(x)});return out};
 const flagLbl=(w,t)=>{const f=[];if(t.id===state.curId)f.push(L('flagActive'));if(w.id&&t.id===w.id)f.push(L('flagId'));if(t.name.toLowerCase()===w.name.toLowerCase())f.push(L('flagName'));return t.name+(f.length?'  ('+f.join(', ')+')':'')};
 export function adoptWs(w,source){   // first-time visitor with an untouched default workspace: the imported workspace takes its place
-  const r=newWs(w.name,w.data,source==='file');if(w.id)r.id=w.id;state.WS=[r];state.curId=r.id;state.S=r.data;state.undoSt=r.undo;state.redoSt=r.redo;state.selK=null;render();
+  const r=newWs(w.name,w.data,source==='file');if(w.id)r.id=w.id;noteImport(r.id,w,source);state.WS=[r];state.curId=r.id;state.S=r.data;state.undoSt=r.undo;state.redoSt=r.redo;state.selK=null;render();
 }
 // R-SHARE-10, a kiosk address: the workspace with the same id is replaced without asking when nothing in it is unsaved, and a first-time
 // visitor adopts it; false = nothing done (the caller asks as for a link)
 export function takeWs(w){
   const t=w.id&&state.WS.find(x=>x.id===w.id);
-  if(t){if(wsDirty(t))return false;syncWs();pushUndoWs(t);t.name=w.name;if(t.id===state.curId){state.S=w.data;t.data=w.data;state.selK=null;render();renderSide()}else{t.data=w.data;switchWs(t.id)}return true}
-  if(!memGet()&&state.WS.length===1&&!isDirty()){adoptWs(w,'link');return true}
+  if(t){if(wsDirty(t))return false;syncWs();pushUndoWs(t);t.name=w.name;noteImport(t.id,w,'file');if(t.id===state.curId){state.S=w.data;t.data=w.data;state.selK=null;render();renderSide()}else{t.data=w.data;switchWs(t.id)}return true}
+  if(!memGet()&&state.WS.length===1&&!isDirty()){adoptWs(w,'link');noteImport(state.curId,w,'file');renderSide();return true}
   return false;
 }
 function applyImport(w,target,source){   // target = existing workspace to replace, or null = import as a new workspace
   syncWs();let rec;
-  if(target){pushUndoWs(target);if(target.id===state.curId)state.S=w.data;else target.data=w.data;if(source==='file')target.lf=keyOf(w.data);rec=target;toast(L('impReplaced',{n:target.name}))}
-  else{rec=newWs(uniqueName(w.name,state.WS.map(x=>x.name)),w.data,source==='file');if(w.id&&!state.WS.some(x=>x.id===w.id))rec.id=w.id;state.WS.push(rec);toast(L('impDone'))}
+  if(target){pushUndoWs(target);if(target.id===state.curId)state.S=w.data;else target.data=w.data;if(source==='file')target.lf=keyOf(w.data);rec=target;noteImport(rec.id,w,source);toast(L('impReplaced',{n:target.name}))}
+  else{rec=newWs(uniqueName(w.name,state.WS.map(x=>x.name)),w.data,source==='file');if(w.id&&!state.WS.some(x=>x.id===w.id))rec.id=w.id;noteImport(rec.id,w,source);state.WS.push(rec);toast(L('impDone'))}
   if(rec.id!==state.curId)switchWs(rec.id);else render();
 }
 function mapTypes(src,td){   // activity types travel by name (case-insensitive): an existing type of that name is used, otherwise it is created
@@ -444,12 +468,13 @@ function pickReplace(w,source){   // choose which workspace to replace (flags: a
   xdlg({title:L('impPickTitle'),body,buttons:[{label:L('mapCont'),cls:'p',fn:()=>{const tg=state.WS.find(x=>x.id===radios.find(r=>r.checked).value);setTimeout(()=>confirmReplace(w,tg,source),0)}},{label:L('cancel'),dismiss:true}]});
 }
 function confirmReplace(w,tg,source){
-  const body=el('div');el('p','',body).textContent=L('impConf1',{t:tg.name,s:w.name});el('p','note',body).textContent=L('impConfUndo');
+  const body=el('div');el('p','',body).textContent=L('impConf1',{t:tg.name,s:w.name});if(w.id===tg.id)cmpBox(body,tg,w,source,true);el('p','note',body).textContent=L('impConfUndo');
   xdlg({title:L('impConfTitle'),body,buttons:[{label:L('impReplace'),cls:'p',fn:()=>applyImport(w,tg,source)},{label:L('cancel'),dismiss:true}]});
 }
 export function openImport(w,source){   // files and links hold one workspace: import as new, insert into the current one, or replace an existing one
   const body=el('div'),d=w.data;
   el('p','',body).textContent=L('impBodyOne',{n:w.name,c:L('impCounts',{s:d.schedules.length,e:d.events.length,p:d.people.length,r:d.rhythms.length,h:d.phases.length})});
+  {const t=w.id&&state.WS.find(x=>x.id===w.id);if(t)cmpBox(body,t,w,source)}   // the same workspace is here: which copy is the latest (R-DATA-13)
   const rd=el('div','radios',body);
   const opt=(v,label)=>{const l=el('label','',rd),i=el('input','',l);i.type='radio';i.name='impm';i.value=v;l.append(' '+label);return i};
   const rNew=opt('new',L('impNew')),rIns=opt('insert',L('impInsert')),rRep=opt('replace',L('impOverPick'));rNew.checked=true;

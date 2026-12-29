@@ -143,6 +143,16 @@ test.describe('R-UI-03 Automated accessibility scan (ratchet against the known i
       r = await new AxeBuilder({ page }).include('#xDlg').withTags(['wcag2a', 'wcag2aa']).analyze(); expect(r.violations.flatMap(v => v.nodes.map(n => v.id + ' ' + n.target))).toEqual([]);
     });
   }
+  for (const theme of ['light', 'dark']) {
+    test(`R-DATA-13 the comparison in the import dialog and in the replace warning fits the kiosk screen and adds no accessibility violation (${theme} theme)`, async ({ page }) => {
+      await page.setViewportSize({ width: 720, height: 1100 }); await openApp(page, { prefs: { theme, layout: 'phone' } }); await seed(page, blank({ events: [ev()], changed: '2026-12-02T10:00:00.000Z' }));
+      await page.evaluate(() => openImport({ id: cw().id, name: cw().name, saved: '2026-12-01T11:00:00.000Z', data: { ...defaultData(), changed: '2026-12-01T10:00:00.000Z' } }, 'file'));
+      const check = async () => { const b = page.locator('#xDlg .impcmp'); await expect(b).toContainText('The copy here is newer.'); expect(await page.evaluate(() => { const d = document.getElementById('xDlg'); return d.scrollWidth <= d.clientWidth; })).toBe(true);
+        const r = await new AxeBuilder({ page }).include('#xDlg').withTags(['wcag2a', 'wcag2aa']).analyze(); expect(r.violations.flatMap(v => v.nodes.map(n => v.id + ' ' + n.target))).toEqual([]); };
+      await check(); await page.locator('#xDlg input[value=replace]').check(); await page.locator('#xDlg button', { hasText: /^Import$/ }).click(); await page.locator('#xDlg button', { hasText: /^Continue$/ }).click();
+      await expect(page.locator('#xDlg .impcmp.plainwarn')).toBeVisible(); await check();
+    });
+  }
   test('the dark theme shows no serious accessibility violation either', async ({ page }) => {
     await openApp(page, { prefs: { theme: 'dark' } }); await seed(page, blank({ events: [ev()] }));
     ratchet(await scan(page), {});
